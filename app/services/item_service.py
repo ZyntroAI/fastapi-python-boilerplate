@@ -1,5 +1,3 @@
-python
-# app/services/item_service.py
 from sqlalchemy.orm import Session
 from app.models.item_model import Item
 from app.schemas.item_schema import ItemCreate

@@ -1,5 +1,3 @@
-python
-# app/schemas/item_schema.py (Pydantic)
 from pydantic import BaseModel
 
 class ItemCreate(BaseModel):
