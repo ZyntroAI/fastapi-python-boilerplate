@@ -1,0 +1,20 @@
+# Optional. Every key has a default; delete what you do not need.
+# Needs Python 3.11+ (or `pip install tomli`). Without this file the tools use the defaults below.
+paths = ["app", "services"]    # directories to scan
+tests = ["tests"]              # where Q1 looks for route paths
+exclude = []                   # glob patterns, e.g. ["app/legacy/*"]
+public_paths = ["login", "signup", "register", "token", "health", "webhook"]   # S1 skips these
+extra_blocking = []            # more A1 calls, e.g. ["legacy_sdk.sync_call"]
+extra_client_ctors = []        # more A2 constructors
+extra_paging_params = []       # more D2 parameter names
+
+[rules]                        # MUST | SHOULD | off
+A1 = "MUST"
+A2 = "MUST"
+D1 = "MUST"
+P1 = "MUST"
+S2 = "MUST"
+S1 = "SHOULD"
+D2 = "SHOULD"
+Q1 = "SHOULD"
+L1 = "SHOULD"
