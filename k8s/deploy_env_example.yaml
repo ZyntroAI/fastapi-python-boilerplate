@@ -1,0 +1,31 @@
+# k8s ConfigMap + Secret reference (next step #6).
+# Place beside your existing manifests under app/k8s/.
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fastapi-boilerplate-env
+data:
+  CORS_ORIGINS: "https://app.example.com,https://admin.example.com"
+  RATE_LIMIT_PER_MINUTE: "60"
+  RATE_LIMIT_WINDOW_SECONDS: "60"
+  REDIS_URL: "redis://redis-master.default.svc.cluster.local:6379/0"
+  TRUSTED_HOSTS: "api.example.com"
+  ENVIRONMENT: "production"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: fastapi-boilerplate-secrets
+type: Opaque
+stringData:
+  HOOK_SECRET: "replace-with-a-long-random-string"
+  JWT_SECRET: "replace-with-a-long-random-string"
+  SENTRY_DSN: "https://publickey@o123456.ingest.us.sentry.io/654321"
+---
+# In the Deployment container spec add:
+#   envFrom:
+#     - configMapRef:
+#         name: fastapi-boilerplate-env
+#     - secretRef:
+#         name: fastapi-boilerplate-secrets
