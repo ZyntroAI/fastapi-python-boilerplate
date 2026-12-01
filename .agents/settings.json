@@ -78,4 +78,29 @@
       "configPath": "./mcp/servers.json"
     }
   }
+},
+{
+  "model": "claude-sonnet-4-20250514",
+  "alwaysThinkingEnabled": false,
+  "autoCompact": true,
+  
+  "permissions": {
+    "allow": ["Bash(npm run build)", "Read(./src/**)"],
+    "block": ["Write(./credentials/**)"]
+  },
+
+  "env": {
+    "NODE_ENV": "development"
+  },
+
+  "mcpServers": {
+    "filesystem": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "."]
+    }
+  },
+
+  "terminalProgressBarEnabled": true,
+  "spinnerTipsEnabled": true,
+  "autoUpdatesChannel": "stable"
 }

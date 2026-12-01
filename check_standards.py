@@ -253,7 +253,7 @@ class _Checker(ast.NodeVisitor):
             self._secret(node.value, n, node)
         self.generic_visit(node)
 
-    def visit_AnnAssign(self, node):
+    def visit_AnnAssign(self, node) -> None:
         t = node.target
         n = t.id if isinstance(t, ast.Name) else t.attr if isinstance(t, ast.Attribute) else None
         if node.value is not None:

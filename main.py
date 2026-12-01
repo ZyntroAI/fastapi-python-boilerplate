@@ -5,6 +5,8 @@ from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi_mcp import AuthConfig, FastApiMCP
 from flask import Flask
+from fastapi import FastAPI
+from app.routers import users
 
 app = Flask(__name__)
 
