@@ -100,5 +100,6 @@
   "terminal.integrated.defaultProfile.linux": "zsh",
   "terminal.integrated.env.linux": {
     "PYTHONPATH": "${workspaceFolder}/src"
-  }
+  },
+  "python-envs.defaultEnvManager": "ms-python.python:system"
 }
