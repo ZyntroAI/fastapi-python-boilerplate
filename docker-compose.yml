@@ -46,6 +46,29 @@ services:
       - devai-network
 
   # ───────────────────────────────────────────
+  # 🚀 Canonical FastAPI application
+  # ───────────────────────────────────────────
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      <<: *common-env
+      ENVIRONMENT: development
+      DATABASE_URL: postgresql+asyncpg://devops:${DB_PASSWORD:-DevOpsPass2026}@postgres:5432/devai_platform
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - devai-network
+
+  # ───────────────────────────────────────────
   # 📦 Object Storage — MinIO (S3-Compatible)
   # ───────────────────────────────────────────
   minio:
