@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive ROI Calculator</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 2rem;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+        }
+
+        .container {
+            background: #ffffff;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+            max-width: 800px;
+            width: 100%;
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #2d3748 0%, #1a202c 100%);
+            color: white;
+            padding: 2rem;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 1.8rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .header p {
+            opacity: 0.8;
+            font-size: 0.95rem;
+        }
+
+        .content {
+            padding: 2rem;
+        }
+
+        .section {
+            margin-bottom: 2rem;
+        }
+
+        .section h2 {
+            font-size: 1.1rem;
+            color: #2d3748;
+            margin-bottom: 1rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid #e2e8f0;
+        }
+
+        .input-group {
+            margin-bottom: 1.2rem;
+        }
+
+        label {
+            display: block;
+            font-weight: 500;
+            color: #4a5568;
+            margin-bottom: 0.4rem;
+            font-size: 0.9rem;
+        }
+
+        input {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .result-card {
+            background: linear-gradient(135deg, #f7fafc 0%, #edf2f7 100%);
+            border-radius: 10px;
+            padding: 1.5rem;
+            margin-top: 1rem;
+        }
+
+        .result-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.6rem 0;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .result-row:last-child {
+            border-bottom: none;
+        }
+
+        .result-label {
+            font-weight: 500;
+            color: #4a5568;
+        }
+
+        .result-value {
+            font-weight: 600;
+            color: #2d3748;
+        }
+
+        .roi-big {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #2f855a;
+            text-align: center;
+            margin: 1rem 0;
+        }
+
+        .roi-big.negative {
+            color: #c53030;
+        }
+
+        .btn-reset {
+            background: #e2e8f0;
+            color: #2d3748;
+            border: none;
+            padding: 0.7rem 1.5rem;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: background 0.3s;
+            margin-top: 1rem;
+        }
+
+        .btn-reset:hover {
+            background: #cbd5e0;
+        }
+
+        .formula-box {
+            background: #fef5e7;
+            border-left: 4px solid #ed8936;
+            padding: 1rem;
+            border-radius: 6px;
+            margin-top: 1.5rem;
+            font-size: 0.88rem;
+            color: #744210;
+        }
+
+        .chart-container {
+            margin-top: 1.5rem;
+            height: 200px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            gap: 2rem;
+        }
+
+        .bar-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100px;
+        }
+
+        .bar {
+            width: 60px;
+            border-radius: 4px 4px 0 0;
+            transition: height 0.5s ease-out;
+        }
+
+        .bar-label {
+            margin-top: 0.5rem;
+            font-size: 0.8rem;
+            color: #4a5568;
+            text-align: center;
+        }
+
+        .bar-value {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #2d3748;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>💰 ROI Calculator</h1>
+            <p>Measure Return on Investment for your projects & investments</p>
+        </div>
+
+        <div class="content">
+            <!-- Input Section -->
+            <div class="section">
+                <h2>📝 Investment Details</h2>
+
+                <div class="input-group">
+                    <label for="initialCost">Initial Investment / Cost ($)</label>
+                    <input type="number" id="initialCost" placeholder="e.g. 10000" min="0" step="100" oninput="calculateROI()">
+                </div>
+
+                <div class="input-group">
+                    <label for="finalValue">Final Value / Net Gain ($)</label>
+                    <input type="number" id="finalValue" placeholder="e.g. 15000" min="0" step="100" oninput="calculateROI()">
+                </div>
+
+                <div class="input-group">
+                    <label for="timeYears">Time Period (Years)</label>
+                    <input type="number" id="timeYears" placeholder="e.g. 3" min="0.1" step="0.5" value="1" oninput="calculateROI()">
+                </div>
+            </div>
+
+            <!-- Results Section -->
+            <div class="section">
+                <h2>📈 Results</h2>
+                
+                <div class="result-card">
+                    <div class="roi-big" id="roiDisplay">0.00%</div>
+
+                    <div class="result-row">
+                        <span class="result-label">Net Profit / Loss</span>
+                        <span class="result-value" id="netProfit">$0.00</span>
+                    </div>
+                    <div class="result-row">
+                        <span class="result-label">Annualized ROI</span>
+                        <span class="result-value" id="annualizedRoi">0.00%</span>
+                    </div>
+                    <div class="result-row">
+                        <span class="result-label">Break-Even Multiple</span>
+                        <span class="result-value" id="breakEven">0.00x</span>
+                    </div>
+
+                    <!-- Visual Bar Chart -->
+                    <div class="chart-container">
+                        <div class="bar-group">
+                            <div class="bar" id="barCost" style="height: 80px; background: #718096;"></div>
+                            <div class="bar-label">Investment</div>
+                            <div class="bar-value" id="barCostLabel">$0</div>
+                        </div>
+                        <div class="bar-group">
+                            <div class="bar" id="barValue" style="height: 80px; background: #48bb78;"></div>
+                            <div class="bar-label">Final Value</div>
+                            <div class="bar-value" id="barValueLabel">$0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <button class="btn-reset" onclick="resetForm()">🔄 Reset</button>
+            </div>
+
+            <!-- Formula Reference -->
+            <div class="formula-box">
+                <strong>📐 Formulas Used:</strong><br>
+                ROI = ((Final Value − Initial Cost) ÷ Initial Cost) × 100<br>
+                Net Profit = Final Value − Initial Cost<br>
+                Annualized ROI = [(Final Value ÷ Initial Cost)^(1÷Years) − 1] × 100
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function formatCurrency(value) {
+            return new Intl.NumberFormat('en-US', {
+                style: 'currency',
+                currency: 'USD',
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }).format(value);
+        }
+
+        function calculateROI() {
+            const initialCost = parseFloat(document.getElementById('initialCost').value) || 0;
+            const finalValue = parseFloat(document.getElementById('finalValue').value) || 0;
+            const timeYears = parseFloat(document.getElementById('timeYears').value) || 1;
+
+            const netProfit = finalValue - initialCost;
+            let roi = initialCost > 0 ? (netProfit / initialCost) * 100 : 0;
+            let annualizedRoi = 0;
+            
+            if (initialCost > 0 && timeYears > 0) {
+                const ratio = finalValue / initialCost;
+                annualizedRoi = (Math.pow(ratio, 1 / timeYears) - 1) * 100;
+            }
+            
+            const breakEven = initialCost > 0 ? finalValue / initialCost : 0;
+
+            // Update main ROI display
+            const roiDisplay = document.getElementById('roiDisplay');
+            roiDisplay.textContent = roi.toFixed(2) + '%';
+            if (roi < 0) {
+                roiDisplay.classList.add('negative');
+            } else {
+                roiDisplay.classList.remove('negative');
+            }
+
+            // Update result rows
+            document.getElementById('netProfit').textContent = formatCurrency(netProfit);
+            document.getElementById('annualizedRoi').textContent = annualizedRoi.toFixed(2) + '%';
+            document.getElementById('breakEven').textContent = breakEven.toFixed(2) + 'x';
+
+            // Update chart bars
+            const maxHeight = 150;
+            const maxVal = Math.max(initialCost, finalValue) || 1;
+            const costHeight = initialCost > 0 ? Math.max(30, (initialCost / maxVal) * maxHeight) : 30;
+            const valueHeight = finalValue > 0 ? Math.max(30, (finalValue / maxVal) * maxHeight) : 30;
+
+            document.getElementById('barCost').style.height = costHeight + 'px';
+            document.getElementById('barValue').style.height = valueHeight + 'px';
+            document.getElementById('barValue').style.background = netProfit >= 0 ? '#48bb78' : '#e53e3e';
+
+            document.getElementById('barCostLabel').textContent = formatCurrency(initialCost);
+            document.getElementById('barValueLabel').textContent = formatCurrency(finalValue);
+        }
+
+        function resetForm() {
+            document.getElementById('initialCost').value = '';
+            document.getElementById('finalValue').value = '';
+            document.getElementById('timeYears').value = '1';
+            calculateROI();
+        }
+
+        // Initialize on load
+        window.onload = calculateROI;
+    </script>
+</body>
+</html>
