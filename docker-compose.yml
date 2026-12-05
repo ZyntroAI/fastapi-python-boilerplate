@@ -257,3 +257,31 @@ networks:
     ipam:
       config:
         - subnet: 172.28.0.0/16
+
+services:
+  # ── Jaeger UI + Storage ──
+  jaeger:
+    image: jaegertracing/all-in-one:1.53
+    ports:
+      - "16686:16686"   # Web UI
+      - "14268:14268"   # HTTP (Jaeger Thrift)
+      - "4317:4317"     # OTLP gRPC
+      - "4318:4318"     # OTLP HTTP
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+    volumes:
+      - jaeger_data:/data
+    restart: unless-stopped
+
+  # ── API Server (อัปเดต env) ──
+  api:
+    build: .
+    environment:
+      - OTEL_ENABLED=true
+      - JAEGER_ENDPOINT=http://jaeger:14268/api/traces
+    depends_on:
+      jaeger:
+        condition: service_started
+
+volumes:
+  jaeger_data:
