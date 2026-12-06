@@ -2,85 +2,55 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "FastAPI: Uvicorn (app.main:app)",
+      "name": "Python: Current File",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${file}",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "Python: FastAPI App",
       "type": "debugpy",
       "request": "launch",
       "module": "uvicorn",
       "args": [
         "app.main:app",
         "--reload",
-        "--host",
-        "127.0.0.1",
         "--port",
         "8000"
       ],
-      "cwd": "${workspaceFolder}",
-      "envFile": "${workspaceFolder}/.env",
       "jinja": true,
-      "justMyCode": false,
-      "env": {
-        "PYTHONPATH": "${workspaceFolder}",
-        "PYTHONUNBUFFERED": "1"
-      },
-      "console": "integratedTerminal"
+      "justMyCode": true
     },
     {
-      "name": "FastAPI: Uvicorn (root main:app)",
-      "type": "debugpy",
+      "name": "Next.js: Debug Server",
+      "type": "node-terminal",
       "request": "launch",
-      "module": "uvicorn",
-      "args": [
-        "main:app",
-        "--reload",
-        "--host",
-        "127.0.0.1",
-        "--port",
-        "8000"
-      ],
-      "cwd": "${workspaceFolder}",
-      "envFile": "${workspaceFolder}/.env",
-      "jinja": true,
-      "justMyCode": false,
-      "env": {
-        "PYTHONPATH": "${workspaceFolder}",
-        "PYTHONUNBUFFERED": "1"
-      },
-      "console": "integratedTerminal"
+      "command": "npm run dev"
     },
     {
-      "name": "Pytest: Run All Tests",
-      "type": "debugpy",
+      "name": "Next.js: Debug Client (Chrome)",
+      "type": "chrome",
       "request": "launch",
-      "module": "pytest",
-      "args": [
-        "-v"
-      ],
-      "cwd": "${workspaceFolder}",
-      "envFile": "${workspaceFolder}/.env",
-      "justMyCode": false,
-      "env": {
-        "PYTHONPATH": "${workspaceFolder}",
-        "PYTHONUNBUFFERED": "1"
-      },
-      "console": "integratedTerminal"
+      "url": "http://localhost:3000",
+      "webRoot": "${workspaceFolder}"
     },
     {
-      "name": "Pytest: Current File",
-      "type": "debugpy",
+      "name": "PHP: Listen for Xdebug",
+      "type": "php",
       "request": "launch",
-      "module": "pytest",
-      "args": [
-        "-v",
-        "${file}"
+      "port": 9003
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Next.js: Full-Stack (Server + Client)",
+      "configurations": [
+        "Next.js: Debug Server",
+        "Next.js: Debug Client (Chrome)"
       ],
-      "cwd": "${workspaceFolder}",
-      "envFile": "${workspaceFolder}/.env",
-      "justMyCode": false,
-      "env": {
-        "PYTHONPATH": "${workspaceFolder}",
-        "PYTHONUNBUFFERED": "1"
-      },
-      "console": "integratedTerminal"
+      "stopAll": true
     }
   ]
 }
