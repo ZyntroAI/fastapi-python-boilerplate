@@ -10,7 +10,8 @@ from pydantic import BaseModel
 from sentence_transformers import SentenceTransformer
 from sklearn.cluster import KMeans
 from collections import Counter
-
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 from documents import DOCUMENTS
 from i18n import Lang, pick, localize_doc, localize_response
 from auth import require_api_key
@@ -49,6 +50,12 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Bilingual Search Tools API", lifespan=lifespan)
 
+app.mount("/static", StaticFiles(directory="static"), name="static")
+
+
+@app.get("/")
+def index():
+    return FileResponse("static/index.html")
 
 # ---------- Request models ----------
 class SearchRequest(BaseModel):
