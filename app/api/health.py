@@ -1,28 +1,35 @@
-from fastapi import APIRouter
-from pydantic import BaseModel
+import asyncio
 
-router = APIRouter()
+from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
 
-
-class HealthResponse(BaseModel):
-    status: str
-    environment: str
+router = APIRouter(tags=["health"])
 
 
-@router.get("", response_model=HealthResponse)
-async def health_check():
-    from app.core.config import settings
-    return HealthResponse(
-        status="healthy",
-        environment=settings.ENV,
-    )
+@router.get("/healthz", include_in_schema=False)
+async def liveness() -> dict[str, str]:
+    return {"status": "ok"}
 
 
-@router.get("/ready")
-async def readiness_check():
-    return {"ready": True}
+@router.get("/readyz", include_in_schema=False)
+async def readiness(request: Request) -> JSONResponse:
+    async def _db() -> None:
+        async with request.app.state.engine.connect() as conn:
+            await conn.execute(text("SELECT 1"))
 
+    async def _redis() -> None:
+        if request.app.state.redis is not None:
+            await request.app.state.redis.ping()
 
-@router.get("/live")
-async def liveness_check():
-    return {"alive": True}
+    checks: dict[str, str] = {}
+    for name, probe in (("database", _db), ("redis", _redis)):
+        try:
+            async with asyncio.timeout(2):
+                await probe()
+            checks[name] = "ok"
+        except Exception:
+            checks[name] = "fail"  # no error detail leaks to the probe response
+
+    healthy = all(v == "ok" for v in checks.values())
+    return JSONResponse({"checks": checks}, status_code=200 if healthy else 503)
