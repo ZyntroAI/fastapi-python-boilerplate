@@ -1,18 +1,16 @@
-# dependencies.py
-async def parse_jwt(token: str = Depends(oauth2_scheme)) -> dict:
-    ...
+# ตัวอย่างการจัดการ DB session ที่ดีกว่า
+from fastapi import Depends
+from sqlalchemy.ext.asyncio import AsyncSession
 
-async def valid_owned_post(
+async def get_db() -> AsyncSession: # ✅ ใช้ async generator
+    async with async_session_maker() as session:
+        yield session # FastAPI จะจัดการปิด session ให้เองหลังจบ request
+
+# ใน router
+@router.get("/posts/{post_id}")
+async def get_post(
     post_id: UUID4,
-    token_data: dict = Depends(parse_jwt),  # Cached per-request!
-) -> Post:
-    post = await service.get(post_id)
-    if post.creator_id != token_data["user_id"]:
-        raise UserNotOwner()
-    return post
-
-# router.py
-@router.get("/posts/{post_id}", response_model=PostResponse)
-async def get_post(post: Post = Depends(valid_owned_post)):
-    return post
-  
+    db: AsyncSession = Depends(get_db), # ✅ ใช้ session จาก dependency
+    token_data: dict = Depends(parse_jwt),
+):
+    ...
