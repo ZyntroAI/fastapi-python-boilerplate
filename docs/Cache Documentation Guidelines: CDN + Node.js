@@ -834,3 +834,57 @@ logger.info({
 ---
 
 หากต้องการให้ช่วยปรับแต่งเอกสารนี้ให้เหมาะกับ CDN Provider หรือ Node.js Framework ใดเป็นพิเศษ (เช่น Cloudflare, AWS CloudFront, Fastify, NestJS, Next.js) หรือต้องการตัวอย่างโค้ดเพิ่มเติม บอกได้เลยครับ
+
+
+เอกสารได้รับการ **ปรับแต่ง พัฒนา เพิ่มคุณภาพ และอัพเดท** ครบถ้วนแล้วครับ โดยเพิ่มเนื้อหาสำคัญจากแหล่งข้อมูลล่าสุดปี 2026 ดังนี้:
+
+---
+
+## 🆕 สิ่งที่เพิ่ม/ปรับปรุงจากเวอร์ชันก่อน
+
+### 1. **Versioned Keys Pattern** (ใหม่)
+แทนที่จะลบ key เก่า ให้ bump version (`user:123:ver`) เพื่อให้ future reads ไปที่ namespace ใหม่โดยอัตโนมัติ — TTL ทำหน้าที่ cleanup ไม่ใช่ correctness 
+
+### 2. **Cache Entities, Not Query Responses** (ใหม่)
+แยก cache เป็น entity keys (`product:123`) + query index keys (`product_ids:category:x`) ทำให้ invalidation จัดการได้ง่ายขึ้นมาก 
+
+### 3. **Probabilistic Early Expiration (XFetch)** (ใหม่)
+เทคนิคล่าสุดสำหรับป้องกัน stampede โดย recompute ก่อน key หมดอายุแบบ probabilistic ไม่ต้องใช้ lock 
+
+### 4. **Null Sentinel Caching** (ใหม่)
+Cache `__null__` สำหรับ known-missing keys ป้องกัน cache miss ซ้ำที่ hammer database 
+
+### 5. **SPA CDN Caching Rules 2026** (อัปเดต)
+กฎสำหรับ SPA: hashed assets = 1 ปี + immutable, index.html = `no-cache` + purge ทุก deploy, service worker = `no-cache` 
+
+### 6. **TTL with Jitter** (ใหม่)
+เพิ่ม jitter ให้ TTL เพื่อป้องกัน mass expiry ที่ทำให้ cache ว่างพร้อมกัน 
+
+### 7. **Redis Connection Resilience** (อัปเดต)
+เพิ่ม `retryStrategy`, `maxRetriesPerRequest`, `enableReadyCheck`, `lazyConnect` สำหรับ production 
+
+### 8. **Structured Logging & Observability** (ใหม่)
+เพิ่มรูปแบบ log ที่ครอบคลุม: `CACHE_HIT`, `CACHE_MISS`, `CACHE_SET`, `CACHE_INVALIDATE`, `CACHE_STAMPEDE_DETECTED`, `CACHE_ERROR`
+
+### 9. **Complete Production-Ready Code** (ปรับปรุง)
+- Cache Service Module แบบ multi-layer (Local LRU + Redis)
+- Express Middleware สำหรับ HTTP response caching
+- Route examples ที่ครอบคลุม CRUD + invalidation
+- Health check endpoint
+
+---
+
+## 📥 ดาวน์โหลดเอกสาร
+
+[Cache Documentation Guidelines CDN + Node.js 2026 Edition](sandbox:///mnt/agents/output/cache-documentation-cdn-nodejs-2026.md)
+
+---
+
+หากต้องการให้เพิ่มเติมส่วนใด เช่น:
+- **Docker Compose** สำหรับ Redis + Node.js development
+- **Terraform** สำหรับ CDN configuration (CloudFront/Cloudflare)
+- **GitHub Actions workflow** สมบูรณ์สำหรับ deploy + purge
+- **Load testing script** สำหรับทดสอบ stampede prevention
+- **NestJS / Fastify / Next.js** specific patterns
+
+บอกได้เลยครับ! 🚀
