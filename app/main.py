@@ -1,33 +1,44 @@
+# app/main.py
+from contextlib import asynccontextmanager
+
+from anthropic import AsyncAnthropic
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
-from app.config import settings
-from app.api.v1.api import api_router
+from redis.asyncio import Redis
+
+from app.config import get_settings
+from app.db.session import build_engine, build_sessionmaker
+
+settings = get_settings()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    engine = build_engine(settings.DATABASE_URL)
+    app.state.engine = engine
+    app.state.db_sessionmaker = build_sessionmaker(engine)
+    app.state.redis = (
+        Redis.from_url(settings.REDIS_URL, socket_timeout=2) if settings.REDIS_URL else None
+    )
+    app.state.anthropic = (
+        AsyncAnthropic(
+            api_key=settings.ANTHROPIC_API_KEY.get_secret_value(),
+            timeout=settings.ANTHROPIC_TIMEOUT_SECONDS,
+            max_retries=3,
+        )
+        if settings.ANTHROPIC_API_KEY else None
+    )
+    try:
+        yield
+    finally:
+        if app.state.anthropic is not None:
+            await app.state.anthropic.close()
+        if app.state.redis is not None:
+            await app.state.redis.aclose()
+        await engine.dispose()
+
 
 app = FastAPI(
     title=settings.APP_NAME,
-    version="0.1.0",
-    docs_url="/docs",
-    redoc_url="/redoc",
+    lifespan=lifespan,
+    docs_url=None if settings.ENV == "prod" else "/docs",
 )
-
-# CORS
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-# Register routes
-app.include_router(api_router, prefix=settings.API_V1_STR)
-
-
-@app.get("/health")
-async def health_check():
-    return {"status": "ok", "app_name": settings.APP_NAME}
-
-
-if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run("app.main:app", reload=True, port=8000)
