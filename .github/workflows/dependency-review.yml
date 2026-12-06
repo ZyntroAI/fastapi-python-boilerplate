@@ -16,6 +16,6 @@ jobs:
 
     steps:
       - name: Dependency Review
-        uses: actions/dependency-review-action@v4
+        uses: uses: actions/dependency-review-action@<FULL_40_CHARACTER_SHA> # v4
         with:
           fail-on-severity: high
