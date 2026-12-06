@@ -888,3 +888,103 @@ Cache `__null__` สำหรับ known-missing keys ป้องกัน cac
 - **NestJS / Fastify / Next.js** specific patterns
 
 บอกได้เลยครับ! 🚀
+
+
+Based on the comprehensive cache documentation we've developed, here are my **best choices** for each critical decision point in a CDN + Node.js caching architecture:
+
+---
+
+## 🏆 Best Choices Summary
+
+| Decision | Best Choice | Why |
+| --- | --- | --- |
+| **Cache Strategy** | **Cache-Aside with Versioned Keys** | Simple, flexible, TTL handles cleanup, version bump handles correctness |
+| **Stampede Prevention** | **Probabilistic Early Expiration (XFetch)** | No locks needed, scales better than Redis SETNX under extreme load |
+| **Entity Caching** | **Cache entities + query indexes separately** | Update 1 entity → invalidate 1 key, not guess affected queries |
+| **Null Handling** | **Null Sentinel (`__null__`)** | Prevents repeated cache misses hammering the database |
+| **TTL Strategy** | **Base TTL + Jitter (±20%)** | Prevents mass expiry causing thundering herd |
+| **CDN TTL for HTML** | `no-cache` (browser) + `s-maxage=300` (CDN) | SPA entry document controls release propagation |
+| **CDN TTL for Assets** | `max-age=31536000, immutable` | Hashed filenames = never change, cache forever |
+| **CDN Purge** | **Cache Tags over path purging** | Purge by content relationship, not guessing URLs |
+| **Redis Eviction** | `allkeys-lru` | Best balance for general workloads |
+| **Local Cache** | **LRUCache with 30s TTL** | Sub-millisecond latency for hot data, short enough to stay fresh |
+
+---
+
+## 🔥 Top 3 Critical Patterns (Must Implement)
+
+### 1. **Versioned Keys** — The "Correctness" Pattern
+
+```javascript
+// Instead of: await redis.del(`user:${id}`)
+// Do: await redis.incr(`user:${id}:ver`)
+// Reads automatically use the new namespace
+```
+
+> Eliminates race conditions between read and invalidate. TTL becomes cleanup, not correctness.
+
+### 2. **XFetch (Probabilistic Early Expiration)** — The "Scale" Pattern
+
+```javascript
+// Recompute BEFORE expiry based on probability
+// No locks, no waiting, no thundering herd
+```
+
+> Best for high-traffic keys where stampede would crash the origin.
+
+### 3. **Entity + Index Separation** — The "Maintainability" Pattern
+
+```javascript
+// Cache: product:123, product:456 (entities)
+// Cache: product_ids:category:electronics (index)
+// Update product:123 → only invalidate product:123
+```
+
+> Makes cache invalidation predictable and testable.
+
+---
+
+## ⚡ Quick Decision Tree
+
+```
+Is the data immutable (hashed filename)?
+  → YES: Browser + CDN, 1 year, immutable
+  
+Is the data user-specific?
+  → YES: private, no-store → Redis only
+  
+Is the data public and changes frequently?
+  → YES: CDN (s-maxage=60) + Redis (5min) + XFetch
+  
+Is the data hot and read-heavy?
+  → YES: Local LRU (30s) + Redis (5min) + CDN (60s)
+  
+Is the data write-heavy?
+  → YES: Write-Through to Redis, short TTL
+```
+
+---
+
+## 🎯 Recommended Stack for New Project (2026)
+
+| Layer | Technology | Config |
+| --- | --- | --- |
+| CDN | **Cloudflare** or **AWS CloudFront** | Cache tags, query string normalization |
+| Reverse Proxy | **Nginx** or **AWS ALB** | `proxy_cache` with stale-if-error |
+| App Cache (Local) | **lru-cache** | 500 entries, 30s TTL |
+| App Cache (Shared) | **Redis 7.x** | Cluster mode, `allkeys-lru`, 2GB |
+| Database | **PostgreSQL** | Query cache disabled (Redis handles it) |
+
+---
+
+## 📋 If You Only Do 5 Things
+
+1. ✅ **Use versioned keys** — never delete, only bump version
+2. ✅ **Add jitter to TTLs** — prevent mass expiry
+3. ✅ **Cache null sentinels** — protect against miss storms
+4. ✅ **Set `stale-while-revalidate`** — hide revalidation latency
+5. ✅ **Monitor hit rates** — alert if CDN < 80% or Redis < 85%
+
+---
+
+Want me to expand any of these into a **complete implementation guide** or **decision matrix** for your specific use case?
