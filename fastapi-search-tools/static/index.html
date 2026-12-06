@@ -164,7 +164,27 @@
         <svg id="clusterSvg" class="w-full h-80 rounded"></svg>
         <div id="clusterLegend" class="flex flex-wrap gap-3 mt-2 text-xs"></div>
       </div>
+<!-- ปุ่มเปิด history — อยู่ใน header -->
+<button id="historyBtn" title="ประวัติการค้นหา" class="icon-btn">📜</button>
 
+<!-- History drawer — สไลด์จากขวา -->
+<aside id="historyDrawer"
+       class="fixed top-0 right-0 h-full w-80 bg-white dark:bg-slate-800
+              border-l border-slate-200 dark:border-slate-700 shadow-xl
+              translate-x-full transition-transform z-30 overflow-y-auto">
+
+  <div class="p-4 border-b flex items-center justify-between
+              dark:border-slate-700">
+    <h2 class="font-semibold">📜 ประวัติการค้นหา</h2>
+    <div class="flex gap-2">
+      <button id="clearHistory"
+              class="text-xs text-red-500 hover:underline">ล้าง</button>
+      <button id="closeHistory" class="icon-btn">✕</button>
+    </div>
+  </div>
+
+  <ul id="historyList" class="p-2 text-sm space-y-1"></ul>
+</aside>
       <div id="clusterResults" class="grid gap-3 md:grid-cols-2"></div>
     </section>
 
