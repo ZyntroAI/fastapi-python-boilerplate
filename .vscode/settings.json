@@ -83,7 +83,13 @@
   "gitlens.blame.compact": true,
   "gitlens.codeLens.enabled": true,
   "gitlens.currentLine.enabled": true,
-  "github.copilot.enable": {
+  "gitlens.addAuthors": true,
+  "gitlens.addToGitignore:commitDetails": true,
+  "gitlens.addToGitignore:graphDetails": true,
+  "gitlens.addToGitignore.multi:commitDetails": true,
+  "gitlens.addToGitignore.multi:graphDetails": true,
+  "gitlens.agents.allowPermission": true,
+  "gitlens.agents.alwaysAllowPermission": true
     "*": true,
     "plaintext": false,
     "markdown": true
