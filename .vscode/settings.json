@@ -5,7 +5,10 @@
   "editor.codeActionsOnSave": {
     "source.fixAll.eslint": "explicit",
     "source.organizeImports": "explicit",
-    "source.organizeImports.ruff": "explicit"
+    "source.organizeImports.ruff": "explicit",
+    "chat.experimental.agentsWindowPRComments": true,
+    "chat.experimental.agentsWindowEditorComments": true,
+    "sessions.changes.testFilePatterns": true
   },
   "editor.rulers": [88, 100],
   "editor.bracketPairColorization.enabled": true,
@@ -77,6 +80,13 @@
   "docker.groupImages": "ImageName",
   "dev.containers.dockerComposePath": "docker-compose.yml",
   "remote.SSH.showLoginTerminal": true,
+  "chat.agentHost.devContainer.discovery.enabled": true,
+  "chat.agentHost.devContainer.credentialForwarding.enabled": true,
+  "chat.agentHost.devContainer.containerEngine": true,
+  "chat.agentHost.devContainer.credentialForwarding.enabled": true,
+  "chat.agentHost.devContainer.discovery.enabled": true,
+  "chat.agentHost.devContainer.containerEngine": true
+  
 
   // ─── Git & AI Tools ───
   "gitlens.defaultDateFormat": "YYYY-MM-DD",
