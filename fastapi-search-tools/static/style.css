@@ -1,0 +1,23 @@
+.tab-btn {
+  @apply px-3 py-1.5 text-sm rounded-lg border border-slate-200 bg-white
+         hover:bg-slate-100 transition;
+}
+.tab-btn.active {
+  @apply bg-slate-800 text-white border-slate-800;
+}
+.btn-primary {
+  @apply px-4 py-2 bg-blue-600 text-white rounded-lg text-sm
+         hover:bg-blue-700 transition;
+}
+.card {
+  @apply bg-white border border-slate-200 rounded-lg p-4;
+}
+.card-title {
+  @apply font-semibold mb-1;
+}
+.card-meta {
+  @apply text-xs text-slate-500 mt-1;
+}
+.badge {
+  @apply inline-block px-2 py-0.5 text-xs rounded bg-slate-100 mr-1;
+}
