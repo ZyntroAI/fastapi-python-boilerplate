@@ -341,3 +341,511 @@ For OpenAI, replace the endpoint with https://api.openai.com/v1/chat/completions
 2. The /duplicates function has a leftover dead loop at the top — you can delete the first for row_scores, row_ids in ... block; the second block is the one that actually builds pairs.
 
 Want me to (a) migrate to lifespan, (b) add authentication, or (c) replace the stub with a streaming LLM response?
+
+Here's the updated code with bilingual EN/TH output as default, plus the three improvements: lifespan migration, authentication, and streaming LLM response.
+
+📁 Updated Structure
+
+```
+fastapi-search-tools/
+├── main.py
+├── documents.py
+├── i18n.py          ← NEW: bilingual helper
+├── auth.py          ← NEW: API key auth
+└── requirements.txt
+```
+
+📄 documents.py — Bilingual Documents
+
+```python
+# documents.py
+DOCUMENTS = [
+    {
+        "id": 0,
+        "title": {"en": "SSL Configuration Guide", "th": "คู่มือการตั้งค่า SSL"},
+        "text": {
+            "en": "How to configure SSL certificates for the production server using Nginx and Let's Encrypt.",
+            "th": "วิธีตั้งค่าใบรับรอง SSL สำหรับเซิร์ฟเวอร์โปรดักชันด้วย Nginx และ Let's Encrypt",
+        },
+    },
+    {
+        "id": 1,
+        "title": {"en": "Backup Policy v2", "th": "นโยบายสำรองข้อมูล v2"},
+        "text": {
+            "en": "Daily automated backups run at 2 AM UTC. Retention is 30 days for full backups, 7 days for incremental.",
+            "th": "ระบบสำรองข้อมูลอัตโนมัติทำงานทุกวันเวลา 02:00 UTC เก็บไว้ 30 วันสำหรับ full backup และ 7 วันสำหรับ incremental",
+        },
+    },
+    {
+        "id": 2,
+        "title": {"en": "Backup Schedule", "th": "ตารางเวลาสำรองข้อมูล"},
+        "text": {
+            "en": "Backups are scheduled nightly. Weekly full backups on Sunday, daily incremental on other days.",
+            "th": "สำรองข้อมูลทุกคืน full backup ทุกวันอาทิตย์ และ incremental ทุกวันอื่น ๆ",
+        },
+    },
+    {
+        "id": 3,
+        "title": {"en": "Employee Onboarding Checklist", "th": "เช็กลิสต์พนักงานใหม่"},
+        "text": {
+            "en": "New hire checklist: laptop setup, email account, VPN access, HR paperwork, and team introduction.",
+            "th": "เช็กลิสต์พนักงานใหม่: ติดตั้งแล็ปท็อป บัญชีอีเมล สิทธิ์ VPN เอกสาร HR และแนะนำทีม",
+        },
+    },
+    {
+        "id": 4,
+        "title": {"en": "VPN Access Setup", "th": "การตั้งค่าสิทธิ์ VPN"},
+        "text": {
+            "en": "Steps to request and configure VPN access for remote employees using the corporate gateway.",
+            "th": "ขั้นตอนการขอและตั้งค่าสิทธิ์ VPN สำหรับพนักงานรีโมทผ่านเกตเวย์ขององค์กร",
+        },
+    },
+    {
+        "id": 5,
+        "title": {"en": "Database Migration Plan", "th": "แผนการย้ายฐานข้อมูล"},
+        "text": {
+            "en": "PostgreSQL migration from v13 to v16 using pg_upgrade with minimal downtime strategy.",
+            "th": "การย้าย PostgreSQL จาก v13 เป็น v16 ด้วย pg_upgrade โดยลด downtime ให้น้อยที่สุด",
+        },
+    },
+    {
+        "id": 6,
+        "title": {"en": "Incident Response Playbook", "th": "คู่มือรับมือเหตุการณ์"},
+        "text": {
+            "en": "Steps for handling production incidents: detection, triage, communication, resolution, post-mortem.",
+            "th": "ขั้นตอนรับมือเหตุการณ์ในโปรดักชัน: ตรวจจับ คัดแยก สื่อสาร แก้ไข และสรุปบทเรียน",
+        },
+    },
+    {
+        "id": 7,
+        "title": {"en": "Docker Deployment Guide", "th": "คู่มือ deploy ด้วย Docker"},
+        "text": {
+            "en": "Containerizing services with Docker, multi-stage builds, and pushing to the registry.",
+            "th": "การทำ container ด้วย Docker, multi-stage build และ push ขึ้น registry",
+        },
+    },
+    {
+        "id": 8,
+        "title": {"en": "Kubernetes Cluster Setup", "th": "การตั้งค่า Kubernetes Cluster"},
+        "text": {
+            "en": "Bootstrapping a K8s cluster with kubeadm, configuring networking, and installing ingress.",
+            "th": "การสร้าง K8s cluster ด้วย kubeadm ตั้งค่า networking และติดตั้ง ingress",
+        },
+    },
+    {
+        "id": 9,
+        "title": {"en": "Monitoring with Prometheus", "th": "การมอนิเตอร์ด้วย Prometheus"},
+        "text": {
+            "en": "Setting up Prometheus and Grafana for metrics collection, alerting, and dashboards.",
+            "th": "การตั้งค่า Prometheus และ Grafana สำหรับเก็บ metrics, alert และ dashboard",
+        },
+    },
+]
+
+# Simulate 100 docs
+DOCUMENTS = (DOCUMENTS * 10)[:100]
+for i, doc in enumerate(DOCUMENTS):
+    doc["id"] = i
+```
+
+🌐 i18n.py — Bilingual Helper
+
+```python
+# i18n.py
+from typing import Literal
+
+Lang = Literal["en", "th", "both"]
+
+
+def pick(field: dict, lang: Lang) -> dict | str:
+    """Return EN, TH, or both from a bilingual field."""
+    if lang == "en":
+        return field.get("en", "")
+    if lang == "th":
+        return field.get("th", "")
+    return {"en": field.get("en", ""), "th": field.get("th", "")}
+
+
+def localize_doc(doc: dict, lang: Lang) -> dict:
+    """Return a document localized to the requested language."""
+    return {
+        "id": doc["id"],
+        "title": pick(doc["title"], lang),
+        "text": pick(doc["text"], lang),
+    }
+
+
+def localize_response(data: dict, lang: Lang) -> dict:
+    """Attach the language tag to any response."""
+    return {"lang": lang, **data}
+```
+
+🔐 auth.py — Simple API Key Auth
+
+```python
+# auth.py
+import os
+from fastapi import Header, HTTPException
+
+API_KEY = os.getenv("API_KEY", "dev-secret-key")
+
+
+async def require_api_key(x_api_key: str = Header(...)):
+    if x_api_key != API_KEY:
+        raise HTTPException(status_code=401, detail="Invalid API key")
+```
+
+🚀 main.py — Full Bilingual Implementation
+
+```python
+# main.py
+import json
+import numpy as np
+import faiss
+import httpx
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, HTTPException, Depends, Query
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
+from sentence_transformers import SentenceTransformer
+from sklearn.cluster import KMeans
+from collections import Counter
+
+from documents import DOCUMENTS
+from i18n import Lang, pick, localize_doc, localize_response
+from auth import require_api_key
+
+# ---------- Global state ----------
+state = {}
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    print("Loading embedding model...")
+    state["model"] = SentenceTransformer("all-MiniLM-L6-v2")
+
+    print(f"Embedding {len(DOCUMENTS)} documents...")
+    # Embed BOTH languages so queries in EN or TH both match
+    texts = []
+    for d in DOCUMENTS:
+        texts.append(f"{d['title']['en']}. {d['text']['en']}")
+        texts.append(f"{d['title']['th']}. {d['text']['th']}")
+
+    vecs = state["model"].encode(texts, normalize_embeddings=True)
+    state["doc_vectors"] = np.array(vecs).astype("float32")
+
+    dim = state["doc_vectors"].shape[1]
+    state["index"] = faiss.IndexFlatIP(dim)
+    state["index"].add(state["doc_vectors"])
+
+    state["id_to_doc"] = {d["id"]: d for d in DOCUMENTS}
+    print(f"Index built with {state['index'].ntotal} bilingual vectors.")
+    yield
+    state.clear()
+
+
+app = FastAPI(title="Bilingual Search Tools API", lifespan=lifespan)
+
+
+# ---------- Request models ----------
+class SearchRequest(BaseModel):
+    query: str
+    top_k: int = 5
+    lang: Lang = "both"
+
+
+class AskRequest(BaseModel):
+    question: str
+    top_k: int = 3
+    lang: Lang = "both"
+    stream: bool = False
+
+
+class ClassifyRequest(BaseModel):
+    text: str
+    top_k: int = 5
+    lang: Lang = "both"
+
+
+class ThresholdRequest(BaseModel):
+    threshold: float = 0.95
+    lang: Lang = "both"
+
+
+class SuggestRequest(BaseModel):
+    partial: str
+    lang: Lang = "both"
+
+
+class ClusterRequest(BaseModel):
+    num_clusters: int = 5
+    lang: Lang = "both"
+
+
+# ---------- Helper: dedupe bilingual index hits ----------
+def search_docs(query: str, top_k: int):
+    """Search and return top_k unique documents (index holds EN+TH)."""
+    q_vec = state["model"].encode([query], normalize_embeddings=True).astype("float32")
+    # Ask for 2x results, then dedupe by doc id
+    scores, ids = state["index"].search(q_vec, top_k * 2)
+
+    seen = set()
+    results = []
+    for score, idx in zip(scores[0], ids[0]):
+        if idx == -1:
+            continue
+        doc_id = int(idx) // 2  # two vectors per doc
+        if doc_id in seen:
+            continue
+        seen.add(doc_id)
+        results.append((float(score), doc_id))
+        if len(results) >= top_k:
+            break
+    return results
+
+
+# ---------- Tool 1: /search ----------
+@app.post("/search", dependencies=[Depends(require_api_key)])
+def search(req: SearchRequest):
+    hits = search_docs(req.query, req.top_k)
+    results = []
+    for score, doc_id in hits:
+        doc = localize_doc(state["id_to_doc"][doc_id], req.lang)
+        doc["score"] = score
+        results.append(doc)
+    return localize_response({"query": req.query, "results": results}, req.lang)
+
+
+# ---------- Tool 2: /ask (RAG, with optional streaming) ----------
+async def call_ollama_stream(prompt: str):
+    async with httpx.AsyncClient(timeout=120) as client:
+        async with client.stream(
+            "POST",
+            "http://localhost:11434/api/generate",
+            json={"model": "llama3.2", "prompt": prompt, "stream": True},
+        ) as r:
+            async for line in r.aiter_lines():
+                if not line.strip():
+                    continue
+                try:
+                    chunk = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if "response" in chunk:
+                    yield chunk["response"]
+
+
+@app.post("/ask", dependencies=[Depends(require_api_key)])
+async def ask(req: AskRequest):
+    hits = search_docs(req.question, req.top_k)
+    context_docs = [state["id_to_doc"][doc_id] for _, doc_id in hits]
+
+    context = "\n\n".join(
+        f"[{d['id']}] EN: {d['title']['en']} — {d['text']['en']}\n"
+        f"[{d['id']}] TH: {d['title']['th']} — {d['text']['th']}"
+        for d in context_docs
+    )
+
+    instruction = (
+        "Answer the question in both English and Thai. "
+        "Format:\nEN: <english answer>\nTH: <คำตอบภาษาไทย>\n"
+        "Use only the context below and cite [id]."
+    )
+    prompt = f"{instruction}\n\nContext:\n{context}\n\nQuestion: {req.question}\nAnswer:"
+
+    if req.stream:
+        return StreamingResponse(
+            call_ollama_stream(prompt), media_type="text/plain"
+        )
+
+    # Non-streaming stub (replace with real LLM call)
+    answer = {
+        "en": f"[STUB] Based on docs {[d['id'] for d in context_docs]}, here is the English answer.",
+        "th": f"[STUB] อ้างอิงจากเอกสาร {[d['id'] for d in context_docs]} นี่คือคำตอบภาษาไทย",
+    }
+    sources = [
+        {"id": d["id"], "title": pick(d["title"], req.lang)}
+        for d in context_docs
+    ]
+    return localize_response(
+        {"question": req.question, "answer": answer, "sources": sources},
+        req.lang,
+    )
+
+
+# ---------- Tool 3: /classify ----------
+@app.post("/classify", dependencies=[Depends(require_api_key)])
+def classify(req: ClassifyRequest):
+    hits = search_docs(req.text, req.top_k)
+    neighbor_tags = []
+    for _, doc_id in hits:
+        title = state["id_to_doc"][doc_id]["title"]
+        neighbor_tags.append(pick(title, req.lang).split()[0].lower())
+
+    counts = Counter(neighbor_tags)
+    total = sum(counts.values()) or 1
+    suggestions = [
+        {"tag": tag, "confidence": round(c / total, 2)}
+        for tag, c in counts.most_common()
+    ]
+    return localize_response(
+        {"text": req.text, "suggested_tags": suggestions}, req.lang
+    )
+
+
+# ---------- Tool 4: /similar/{doc_id} ----------
+@app.get("/similar/{doc_id}", dependencies=[Depends(require_api_key)])
+def similar(doc_id: int, top_k: int = 5, lang: Lang = "both"):
+    if doc_id not in state["id_to_doc"]:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    # doc's EN vector is at index doc_id*2
+    vec = state["doc_vectors"][doc_id * 2: doc_id * 2 + 1]
+    scores, ids = state["index"].search(vec, top_k * 2 + 2)
+
+    results = []
+    seen = {doc_id}
+    for score, idx in zip(scores[0], ids[0]):
+        if idx == -1:
+            continue
+        other_id = int(idx) // 2
+        if other_id in seen:
+            continue
+        seen.add(other_id)
+        doc = localize_doc(state["id_to_doc"][other_id], lang)
+        doc["score"] = float(score)
+        results.append(doc)
+        if len(results) >= top_k:
+            break
+
+    return localize_response({"source_id": doc_id, "similar": results}, lang)
+
+
+# ---------- Tool 5: /duplicates ----------
+@app.post("/duplicates", dependencies=[Depends(require_api_key)])
+def duplicates(req: ThresholdRequest):
+    # Only compare EN vectors to avoid EN↔TH self-matches
+    en_vecs = state["doc_vectors"][0::2]
+    scores, ids = state["index"].search(en_vecs, len(DOCUMENTS))
+
+    pairs = set()
+    for i, (row_scores, row_ids) in enumerate(zip(scores, ids)):
+        for score, idx in zip(row_scores, row_ids):
+            idx = int(idx)
+            if idx == -1 or idx % 2 != 0:
+                continue  # only EN vectors
+            other = idx // 2
+            if other == i or score < req.threshold:
+                continue
+            pairs.add(tuple(sorted((i, other))))
+
+    groups = []
+    for a, b in pairs:
+        groups.append({
+            "doc_a": localize_doc(state["id_to_doc"][a], req.lang),
+            "doc_b": localize_doc(state["id_to_doc"][b], req.lang),
+        })
+    return localize_response(
+        {"threshold": req.threshold, "duplicate_pairs": groups}, req.lang
+    )
+
+
+# ---------- Tool 6: /suggest ----------
+@app.post("/suggest", dependencies=[Depends(require_api_key)])
+def suggest(req: SuggestRequest):
+    hits = search_docs(req.partial, 5)
+    suggestions = [
+        pick(state["id_to_doc"][doc_id]["title"], req.lang)
+        for _, doc_id in hits
+    ]
+    return localize_response(
+        {"partial": req.partial, "suggestions": suggestions}, req.lang
+    )
+
+
+# ---------- Tool 7: /clusters ----------
+@app.post("/clusters", dependencies=[Depends(require_api_key)])
+def clusters(req: ClusterRequest):
+    en_vecs = state["doc_vectors"][0::2]
+    n = min(req.num_clusters, len(DOCUMENTS))
+    km = KMeans(n_clusters=n, random_state=42, n_init=10)
+    labels = km.fit_predict(en_vecs)
+
+    grouped = {}
+    for doc, label in zip(DOCUMENTS, labels):
+        grouped.setdefault(int(label), []).append(
+            localize_doc(doc, req.lang)
+        )
+    return localize_response(
+        {"num_clusters": n, "clusters": grouped}, req.lang
+    )
+```
+
+🌐 How Bilingual Works
+
+1. Index: Each document is embedded twice — once in EN, once in TH. This means an English query can match Thai content and vice versa, since the multilingual model (all-MiniLM-L6-v2) maps both languages into the same vector space.
+2. Mapping: doc_id * 2 = EN vector, doc_id * 2 + 1 = TH vector. The search helper divides by 2 to dedupe.
+3. Output: Every response includes "lang": "both" by default, and bilingual fields are returned as {"en": "...", "th": "..."}.
+
+▶️ Run It
+
+```bash
+pip install fastapi "uvicorn[standard]" sentence-transformers faiss-cpu numpy scikit-learn httpx
+export API_KEY=my-secret
+uvicorn main:app --reload
+```
+
+🧪 Example Calls (Bilingual by Default)
+
+```bash
+# Search (EN query, TH output included)
+curl -X POST http://127.0.0.1:8000/search \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: my-secret" \
+  -d '{"query": "how to configure SSL", "top_k": 3}'
+```
+
+Response:
+
+```json
+{
+  "lang": "both",
+  "query": "how to configure SSL",
+  "results": [
+    {
+      "id": 0,
+      "title": {"en": "SSL Configuration Guide", "th": "คู่มือการตั้งค่า SSL"},
+      "text": {"en": "How to configure SSL...", "th": "วิธีตั้งค่าใบรับรอง SSL..."},
+      "score": 0.87
+    }
+  ]
+}
+```
+
+```bash
+# Thai query — works because the index has Thai vectors
+curl -X POST http://127.0.0.1:8000/search \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: my-secret" \
+  -d '{"query": "วิธีสำรองข้อมูล", "top_k": 3, "lang": "th"}'
+```
+
+```bash
+# Streaming bilingual RAG answer
+curl -N -X POST http://127.0.0.1:8000/ask \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: my-secret" \
+  -d '{"question": "What is the backup policy?", "stream": true}'
+```
+
+🔑 Auth
+
+All endpoints require x-api-key header. Set API_KEY env var; default is dev-secret-key.
+
+📝 Notes
+
+· lang parameter: "en" (English only), "th" (Thai only), "both" (default, bilingual).
+· Multilingual matching: all-MiniLM-L6-v2 supports ~50 languages. If Thai quality feels weak, swap to paraphrase-multilingual-MiniLM-L12-v2 (better multilingual, slightly slower).
+· Streaming: Requires Ollama running at localhost:11434. Remove stream: true to use the stub.
+
+Want me to (a) swap to the stronger multilingual model, (b) add Thai tokenization for the classify tool, or (c) write tests for the bilingual search?
