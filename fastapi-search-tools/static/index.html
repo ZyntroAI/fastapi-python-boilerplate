@@ -1,85 +1,127 @@
 <!DOCTYPE html>
-<html lang="th">
+<html lang="th" class="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Search Tools — Bilingual</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { darkMode: "class" };
+  </script>
+  <script src="https://d3js.org/d3.v7.min.js"></script>
   <link rel="stylesheet" href="/static/style.css" />
 </head>
-<body class="bg-slate-50 min-h-screen text-slate-800">
+<body class="bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 min-h-screen transition-colors">
 
   <!-- Header -->
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-10">
-    <div class="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
-      <h1 class="text-xl font-bold">
+  <header class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-20">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
+      <h1 class="text-xl font-bold flex items-center gap-2">
         🔍 Search Tools
-        <span class="text-sm font-normal text-slate-500">EN / TH</span>
+        <span class="text-xs font-normal text-slate-500 dark:text-slate-400">EN / TH</span>
       </h1>
-      <div class="flex items-center gap-3">
-        <select id="lang" class="text-sm border rounded px-2 py-1">
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <!-- Language -->
+        <select id="lang" class="text-sm border rounded px-2 py-1
+                dark:bg-slate-700 dark:border-slate-600">
           <option value="both">EN + TH</option>
           <option value="en">EN only</option>
           <option value="th">TH only</option>
         </select>
+
+        <!-- API key -->
         <input id="apiKey" type="password" placeholder="API Key"
-               class="text-sm border rounded px-2 py-1 w-40"
+               class="text-sm border rounded px-2 py-1 w-36
+                      dark:bg-slate-700 dark:border-slate-600"
                value="dev-secret-key" />
+
+        <!-- History toggle -->
+        <button id="historyBtn" title="ประวัติการค้นหา"
+                class="icon-btn">📜</button>
+
+        <!-- Dark mode -->
+        <button id="themeBtn" title="Dark / Light"
+                class="icon-btn">🌙</button>
       </div>
     </div>
   </header>
 
-  <main class="max-w-5xl mx-auto px-4 py-6">
+  <!-- History drawer -->
+  <aside id="historyDrawer"
+         class="fixed top-0 right-0 h-full w-80 bg-white dark:bg-slate-800
+                border-l border-slate-200 dark:border-slate-700 shadow-xl
+                translate-x-full transition-transform z-30 overflow-y-auto">
+    <div class="p-4 border-b flex items-center justify-between
+                dark:border-slate-700">
+      <h2 class="font-semibold">📜 ประวัติการค้นหา</h2>
+      <div class="flex gap-2">
+        <button id="clearHistory" class="text-xs text-red-500 hover:underline">ล้าง</button>
+        <button id="closeHistory" class="icon-btn">✕</button>
+      </div>
+    </div>
+    <ul id="historyList" class="p-2 text-sm space-y-1"></ul>
+  </aside>
+
+  <main class="max-w-6xl mx-auto px-4 py-6">
 
     <!-- Tabs -->
     <nav class="flex gap-2 mb-6 flex-wrap" id="tabs">
-      <button data-tab="search"  class="tab-btn">🔍 Search</button>
-      <button data-tab="ask"     class="tab-btn">🧠 Ask (RAG)</button>
-      <button data-tab="classify" class="tab-btn">🏷️ Classify</button>
-      <button data-tab="similar" class="tab-btn">🔁 Similar</button>
+      <button data-tab="search"     class="tab-btn">🔍 Search</button>
+      <button data-tab="ask"        class="tab-btn">🧠 Ask (RAG)</button>
+      <button data-tab="classify"   class="tab-btn">🏷️ Classify</button>
+      <button data-tab="similar"    class="tab-btn">🔁 Similar</button>
       <button data-tab="duplicates" class="tab-btn">📊 Duplicates</button>
-      <button data-tab="suggest" class="tab-btn">💬 Suggest</button>
-      <button data-tab="clusters" class="tab-btn">🗂️ Clusters</button>
+      <button data-tab="suggest"    class="tab-btn">💬 Suggest</button>
+      <button data-tab="clusters"   class="tab-btn">🗂️ Clusters</button>
     </nav>
 
     <!-- Panel: Search -->
     <section data-panel="search" class="panel">
-      <div class="flex gap-2">
+      <div class="flex gap-2 flex-wrap">
         <input id="searchQuery" placeholder="ค้นหา... / Search..."
-               class="flex-1 border rounded-lg px-4 py-2" />
+               class="flex-1 min-w-[200px] border rounded-lg px-4 py-2
+                      dark:bg-slate-700 dark:border-slate-600" />
         <button id="searchBtn" class="btn-primary">ค้นหา</button>
+        <button id="exportSearchCsv" class="btn-secondary" title="Export CSV">📤 CSV</button>
+        <button id="shareSearch" class="btn-secondary" title="Share link">🔗 Share</button>
       </div>
       <div id="searchResults" class="mt-4 space-y-3"></div>
     </section>
 
     <!-- Panel: Ask -->
     <section data-panel="ask" class="panel hidden">
-      <div class="flex gap-2">
+      <div class="flex gap-2 flex-wrap">
         <input id="askQuery" placeholder="ถามคำถาม... / Ask a question..."
-               class="flex-1 border rounded-lg px-4 py-2" />
+               class="flex-1 min-w-[200px] border rounded-lg px-4 py-2
+                      dark:bg-slate-700 dark:border-slate-600" />
         <label class="flex items-center gap-1 text-sm">
           <input id="askStream" type="checkbox" /> Stream
         </label>
         <button id="askBtn" class="btn-primary">ถาม</button>
       </div>
-      <pre id="askAnswer" class="mt-4 bg-white border rounded-lg p-4 whitespace-pre-wrap text-sm"></pre>
-      <div id="askSources" class="mt-3 text-sm text-slate-500"></div>
+      <pre id="askAnswer"
+           class="mt-4 bg-white dark:bg-slate-800 border dark:border-slate-700
+                  rounded-lg p-4 whitespace-pre-wrap text-sm"></pre>
+      <div id="askSources" class="mt-3 text-sm text-slate-500 dark:text-slate-400"></div>
     </section>
 
     <!-- Panel: Classify -->
     <section data-panel="classify" class="panel hidden">
       <textarea id="classifyText" rows="4"
                 placeholder="วางข้อความเพื่อ classify..."
-                class="w-full border rounded-lg px-4 py-2"></textarea>
+                class="w-full border rounded-lg px-4 py-2
+                       dark:bg-slate-700 dark:border-slate-600"></textarea>
       <button id="classifyBtn" class="btn-primary mt-2">Classify</button>
-      <div id="classifyResults" class="mt-4"></div>
+      <div id="classifyResults" class="mt-4 space-y-2"></div>
     </section>
 
     <!-- Panel: Similar -->
     <section data-panel="similar" class="panel hidden">
-      <div class="flex gap-2">
+      <div class="flex gap-2 flex-wrap">
         <input id="similarId" type="number" placeholder="Document ID"
-               class="border rounded-lg px-4 py-2 w-40" />
+               class="border rounded-lg px-4 py-2 w-40
+                      dark:bg-slate-700 dark:border-slate-600" />
         <button id="similarBtn" class="btn-primary">หาเอกสารคล้ายกัน</button>
       </div>
       <div id="similarResults" class="mt-4 space-y-3"></div>
@@ -87,36 +129,52 @@
 
     <!-- Panel: Duplicates -->
     <section data-panel="duplicates" class="panel hidden">
-      <div class="flex gap-2 items-center">
+      <div class="flex gap-2 items-center flex-wrap">
         <label class="text-sm">Threshold</label>
         <input id="dupThreshold" type="number" step="0.01" value="0.95"
-               class="border rounded-lg px-3 py-1 w-24" />
+               class="border rounded-lg px-3 py-1 w-24
+                      dark:bg-slate-700 dark:border-slate-600" />
         <button id="dupBtn" class="btn-primary">ตรวจหา Duplicates</button>
+        <button id="exportDupCsv" class="btn-secondary">📤 CSV</button>
       </div>
-      <div id="dupResults" class="mt-4"></div>
+      <div id="dupResults" class="mt-4 space-y-2"></div>
     </section>
 
     <!-- Panel: Suggest -->
     <section data-panel="suggest" class="panel hidden">
-      <div class="flex gap-2">
-        <input id="suggestInput" placeholder="พิมพ์บางส่วน..."
-               class="flex-1 border rounded-lg px-4 py-2" />
-      </div>
+      <input id="suggestInput" placeholder="พิมพ์บางส่วน..."
+             class="w-full border rounded-lg px-4 py-2
+                    dark:bg-slate-700 dark:border-slate-600" />
       <ul id="suggestResults" class="mt-3 space-y-1"></ul>
     </section>
 
     <!-- Panel: Clusters -->
     <section data-panel="clusters" class="panel hidden">
-      <div class="flex gap-2 items-center">
+      <div class="flex gap-2 items-center flex-wrap mb-4">
         <label class="text-sm">จำนวน cluster</label>
         <input id="clusterN" type="number" value="5"
-               class="border rounded-lg px-3 py-1 w-20" />
+               class="border rounded-lg px-3 py-1 w-20
+                      dark:bg-slate-700 dark:border-slate-600" />
         <button id="clusterBtn" class="btn-primary">จัดกลุ่ม</button>
       </div>
-      <div id="clusterResults" class="mt-4 grid gap-3 md:grid-cols-2"></div>
+
+      <!-- D3 visualization -->
+      <div class="card mb-4">
+        <div class="card-title mb-2">📊 Cluster Map</div>
+        <svg id="clusterSvg" class="w-full h-80 rounded"></svg>
+        <div id="clusterLegend" class="flex flex-wrap gap-3 mt-2 text-xs"></div>
+      </div>
+
+      <div id="clusterResults" class="grid gap-3 md:grid-cols-2"></div>
     </section>
 
   </main>
+
+  <!-- Toast -->
+  <div id="toast"
+       class="fixed bottom-4 left-1/2 -translate-x-1/2 px-4 py-2
+              bg-slate-800 text-white rounded-lg shadow-lg
+              opacity-0 pointer-events-none transition-opacity text-sm z-50"></div>
 
   <script src="/static/app.js"></script>
 </body>
