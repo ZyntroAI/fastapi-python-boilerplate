@@ -1,0 +1,83 @@
+name: Deploy Preview Environment
+
+# Trigger: pull request events (open, sync, reopen) and PR closed to clean up
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+# Concurrency: ensures only one preview deploy runs per PR at a time
+concurrency:
+  group: preview-${{ github.head_ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ──────────────────────────────────────────────
+  # JOB 1: Build & Deploy Preview
+  # ──────────────────────────────────────────────
+  deploy-preview:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: write
+      pull-requests: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@<checkout-v4-SHA> # v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@<setup-node-v4-SHA> # v4
+        with:
+          node-version: '20'
+          cache: 'npm' # or 'yarn' / 'pnpm'
+
+      - name: Install dependencies
+        run: npm ci # faster & stricter than npm install
+
+      - name: Build project
+        run: npm run build
+        env:
+          # Pass your env vars here
+          VITE_APP_API_URL: ${{ secrets.VITE_APP_API_URL }}
+
+      - name: Deploy to Preview (Static)
+        # Example: Deploy to GitHub Pages, Netlify, Vercel, S3, or Supabase
+        uses: peaceiris/actions-gh-pages@<gh-pages-v4-SHA> # v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist # or ./build
+          destination_dir: preview/pr-${{ github.event.pull_request.number }}
+
+      - name: Post Preview URL to PR
+        run: |
+          PREVIEW_URL="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/preview/pr-${{ github.event.pull_request.number }}/"
+          echo "Preview deployed: $PREVIEW_URL"
+          gh pr comment ${{ github.event.pull_request.number }} --body "✅ Preview is ready at: $PREVIEW_URL"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # ──────────────────────────────────────────────
+  # JOB 2: Cleanup Preview on PR Close
+  # ──────────────────────────────────────────────
+  cleanup-preview:
+    if: github.event.action == 'closed'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@<checkout-v4-SHA> # v4
+
+      - name: Remove preview files
+        uses: peaceiris/actions-gh-pages@<gh-pages-v4-SHA> # v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist
+          keep: 'preview/(?!pr-${{ github.event.pull_request.number }})'
+          # Alternative: full delete approach
+          # rm -rf preview/pr-${{ github.event.pull_request.number }}
+          # git commit & push
