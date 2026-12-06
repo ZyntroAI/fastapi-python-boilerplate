@@ -1,7 +1,7 @@
 from fastapi import APIRouter
-from .endpoints import llm, status, graph  # ✅ Import Graph
+from app.api.v1.endpoints import auth, users
 
 api_router = APIRouter()
-api_router.include_router(llm.router, prefix="/llm", tags=["LLM"])
-api_router.include_router(graph.router, prefix="/graph", tags=["LangGraph"])  # ✅ Add
-api_router.include_router(status.router, tags=["System"])
+
+api_router.include_router(auth.router, prefix="/auth", tags=["Authentication"])
+api_router.include_router(users.router, prefix="/users", tags=["Users"])
