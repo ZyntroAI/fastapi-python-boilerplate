@@ -16,6 +16,19 @@ from documents import DOCUMENTS
 from i18n import Lang, pick, localize_doc, localize_response
 from auth import require_api_key
 python
+from reranker import load_reranker, rerank
+from config import RERANKER_MODEL
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # ... โหลด embedding model + สร้าง FAISS index ...
+
+    print(f"Loading reranker: {RERANKER_MODEL}")
+    load_reranker(RERANKER_MODEL)
+    print("Reranker ready.")
+
+    yield
+    state.clear()
 from config import EMBEDDING_MODEL
 # ...
 state["model"] = SentenceTransformer(EMBEDDING_MODEL)
