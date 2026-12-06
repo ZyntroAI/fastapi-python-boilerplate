@@ -1,224 +1,281 @@
 # main.py
+import json
 import numpy as np
 import faiss
-from fastapi import FastAPI, HTTPException
+import httpx
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, HTTPException, Depends, Query
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sentence_transformers import SentenceTransformer
 from sklearn.cluster import KMeans
 from collections import Counter
 
 from documents import DOCUMENTS
-
-app = FastAPI(title="Search Tools API")
+from i18n import Lang, pick, localize_doc, localize_response
+from auth import require_api_key
 
 # ---------- Global state ----------
-model: SentenceTransformer = None
-index: faiss.IndexFlatIP = None
-doc_vectors: np.ndarray = None
-id_to_doc: dict = {}
+state = {}
 
 
-# ---------- Startup: build the index ----------
-@app.on_event("startup")
-def build_index():
-    global model, index, doc_vectors, id_to_doc
-
+@asynccontextmanager
+async def lifespan(app: FastAPI):
     print("Loading embedding model...")
-    model = SentenceTransformer("all-MiniLM-L6-v2")
+    state["model"] = SentenceTransformer("all-MiniLM-L6-v2")
 
     print(f"Embedding {len(DOCUMENTS)} documents...")
-    texts = [f"{d['title']}. {d['text']}" for d in DOCUMENTS]
-    embeddings = model.encode(texts, normalize_embeddings=True)
-    doc_vectors = np.array(embeddings).astype("float32")
+    # Embed BOTH languages so queries in EN or TH both match
+    texts = []
+    for d in DOCUMENTS:
+        texts.append(f"{d['title']['en']}. {d['text']['en']}")
+        texts.append(f"{d['title']['th']}. {d['text']['th']}")
 
-    # Inner product on normalized vectors == cosine similarity
-    dim = doc_vectors.shape[1]
-    index = faiss.IndexFlatIP(dim)
-    index.add(doc_vectors)
+    vecs = state["model"].encode(texts, normalize_embeddings=True)
+    state["doc_vectors"] = np.array(vecs).astype("float32")
 
-    id_to_doc = {d["id"]: d for d in DOCUMENTS}
-    print(f"Index built with {index.ntotal} documents.")
+    dim = state["doc_vectors"].shape[1]
+    state["index"] = faiss.IndexFlatIP(dim)
+    state["index"].add(state["doc_vectors"])
+
+    state["id_to_doc"] = {d["id"]: d for d in DOCUMENTS}
+    print(f"Index built with {state['index'].ntotal} bilingual vectors.")
+    yield
+    state.clear()
+
+
+app = FastAPI(title="Bilingual Search Tools API", lifespan=lifespan)
 
 
 # ---------- Request models ----------
 class SearchRequest(BaseModel):
     query: str
     top_k: int = 5
+    lang: Lang = "both"
 
 
 class AskRequest(BaseModel):
     question: str
     top_k: int = 3
+    lang: Lang = "both"
+    stream: bool = False
 
 
 class ClassifyRequest(BaseModel):
     text: str
     top_k: int = 5
+    lang: Lang = "both"
 
 
 class ThresholdRequest(BaseModel):
     threshold: float = 0.95
+    lang: Lang = "both"
 
 
 class SuggestRequest(BaseModel):
     partial: str
+    lang: Lang = "both"
 
 
 class ClusterRequest(BaseModel):
     num_clusters: int = 5
+    lang: Lang = "both"
 
 
-# ---------- Tool 1: /search ----------
-@app.post("/search")
-def search(req: SearchRequest):
-    q_vec = model.encode([req.query], normalize_embeddings=True).astype("float32")
-    scores, ids = index.search(q_vec, req.top_k)
+# ---------- Helper: dedupe bilingual index hits ----------
+def search_docs(query: str, top_k: int):
+    """Search and return top_k unique documents (index holds EN+TH)."""
+    q_vec = state["model"].encode([query], normalize_embeddings=True).astype("float32")
+    # Ask for 2x results, then dedupe by doc id
+    scores, ids = state["index"].search(q_vec, top_k * 2)
+
+    seen = set()
     results = []
     for score, idx in zip(scores[0], ids[0]):
         if idx == -1:
             continue
-        doc = id_to_doc[int(idx)]
-        results.append({
-            "id": doc["id"],
-            "title": doc["title"],
-            "text": doc["text"],
-            "score": float(score),
-        })
-    return {"query": req.query, "results": results}
+        doc_id = int(idx) // 2  # two vectors per doc
+        if doc_id in seen:
+            continue
+        seen.add(doc_id)
+        results.append((float(score), doc_id))
+        if len(results) >= top_k:
+            break
+    return results
 
 
-# ---------- Tool 2: /ask (RAG) ----------
-@app.post("/ask")
+# ---------- Tool 1: /search ----------
+@app.post("/search", dependencies=[Depends(require_api_key)])
+def search(req: SearchRequest):
+    hits = search_docs(req.query, req.top_k)
+    results = []
+    for score, doc_id in hits:
+        doc = localize_doc(state["id_to_doc"][doc_id], req.lang)
+        doc["score"] = score
+        results.append(doc)
+    return localize_response({"query": req.query, "results": results}, req.lang)
+
+
+# ---------- Tool 2: /ask (RAG, with optional streaming) ----------
+async def call_ollama_stream(prompt: str):
+    async with httpx.AsyncClient(timeout=120) as client:
+        async with client.stream(
+            "POST",
+            "http://localhost:11434/api/generate",
+            json={"model": "llama3.2", "prompt": prompt, "stream": True},
+        ) as r:
+            async for line in r.aiter_lines():
+                if not line.strip():
+                    continue
+                try:
+                    chunk = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if "response" in chunk:
+                    yield chunk["response"]
+
+
+@app.post("/ask", dependencies=[Depends(require_api_key)])
 async def ask(req: AskRequest):
-    q_vec = model.encode([req.question], normalize_embeddings=True).astype("float32")
-    scores, ids = index.search(q_vec, req.top_k)
-    context_docs = [id_to_doc[int(i)] for i in ids[0] if i != -1]
+    hits = search_docs(req.question, req.top_k)
+    context_docs = [state["id_to_doc"][doc_id] for _, doc_id in hits]
 
     context = "\n\n".join(
-        f"[{d['id']}] {d['title']}: {d['text']}" for d in context_docs
-    )
-    prompt = (
-        f"Answer the question using only the context below. "
-        f"Cite sources by their [id].\n\n"
-        f"Context:\n{context}\n\nQuestion: {req.question}\nAnswer:"
+        f"[{d['id']}] EN: {d['title']['en']} — {d['text']['en']}\n"
+        f"[{d['id']}] TH: {d['title']['th']} — {d['text']['th']}"
+        for d in context_docs
     )
 
-    # Replace this block with a real LLM call (OpenAI, Ollama, etc.)
-    answer = f"[STUB] Based on documents {[d['id'] for d in context_docs]}, " \
-             f"here is a placeholder answer to: {req.question}"
+    instruction = (
+        "Answer the question in both English and Thai. "
+        "Format:\nEN: <english answer>\nTH: <คำตอบภาษาไทย>\n"
+        "Use only the context below and cite [id]."
+    )
+    prompt = f"{instruction}\n\nContext:\n{context}\n\nQuestion: {req.question}\nAnswer:"
 
-    return {
-        "question": req.question,
-        "answer": answer,
-        "sources": [d["id"] for d in context_docs],
-        "prompt_preview": prompt[:300] + "...",
+    if req.stream:
+        return StreamingResponse(
+            call_ollama_stream(prompt), media_type="text/plain"
+        )
+
+    # Non-streaming stub (replace with real LLM call)
+    answer = {
+        "en": f"[STUB] Based on docs {[d['id'] for d in context_docs]}, here is the English answer.",
+        "th": f"[STUB] อ้างอิงจากเอกสาร {[d['id'] for d in context_docs]} นี่คือคำตอบภาษาไทย",
     }
-
-
-# ---------- Tool 3: /classify (k-NN tagging) ----------
-@app.post("/classify")
-def classify(req: ClassifyRequest):
-    q_vec = model.encode([req.text], normalize_embeddings=True).astype("float32")
-    scores, ids = index.search(q_vec, req.top_k)
-
-    # Derive "tags" from the first word of each neighbor's title
-    neighbor_tags = []
-    for i in ids[0]:
-        if i == -1:
-            continue
-        title = id_to_doc[int(i)]["title"]
-        neighbor_tags.append(title.split()[0].lower())
-
-    tag_counts = Counter(neighbor_tags)
-    total = sum(tag_counts.values()) or 1
-    suggestions = [
-        {"tag": tag, "confidence": round(count / total, 2)}
-        for tag, count in tag_counts.most_common()
+    sources = [
+        {"id": d["id"], "title": pick(d["title"], req.lang)}
+        for d in context_docs
     ]
-    return {"text": req.text, "suggested_tags": suggestions}
+    return localize_response(
+        {"question": req.question, "answer": answer, "sources": sources},
+        req.lang,
+    )
+
+
+# ---------- Tool 3: /classify ----------
+@app.post("/classify", dependencies=[Depends(require_api_key)])
+def classify(req: ClassifyRequest):
+    hits = search_docs(req.text, req.top_k)
+    neighbor_tags = []
+    for _, doc_id in hits:
+        title = state["id_to_doc"][doc_id]["title"]
+        neighbor_tags.append(pick(title, req.lang).split()[0].lower())
+
+    counts = Counter(neighbor_tags)
+    total = sum(counts.values()) or 1
+    suggestions = [
+        {"tag": tag, "confidence": round(c / total, 2)}
+        for tag, c in counts.most_common()
+    ]
+    return localize_response(
+        {"text": req.text, "suggested_tags": suggestions}, req.lang
+    )
 
 
 # ---------- Tool 4: /similar/{doc_id} ----------
-@app.get("/similar/{doc_id}")
-def similar(doc_id: int, top_k: int = 5):
-    if doc_id not in id_to_doc:
+@app.get("/similar/{doc_id}", dependencies=[Depends(require_api_key)])
+def similar(doc_id: int, top_k: int = 5, lang: Lang = "both"):
+    if doc_id not in state["id_to_doc"]:
         raise HTTPException(status_code=404, detail="Document not found")
 
-    vec = doc_vectors[doc_id:doc_id + 1]
-    # Search top_k + 1 to exclude the document itself
-    scores, ids = index.search(vec, top_k + 1)
+    # doc's EN vector is at index doc_id*2
+    vec = state["doc_vectors"][doc_id * 2: doc_id * 2 + 1]
+    scores, ids = state["index"].search(vec, top_k * 2 + 2)
 
     results = []
+    seen = {doc_id}
     for score, idx in zip(scores[0], ids[0]):
-        if idx == -1 or int(idx) == doc_id:
+        if idx == -1:
             continue
-        doc = id_to_doc[int(idx)]
-        results.append({
-            "id": doc["id"],
-            "title": doc["title"],
-            "score": float(score),
-        })
-    return {"source_id": doc_id, "similar": results[:top_k]}
+        other_id = int(idx) // 2
+        if other_id in seen:
+            continue
+        seen.add(other_id)
+        doc = localize_doc(state["id_to_doc"][other_id], lang)
+        doc["score"] = float(score)
+        results.append(doc)
+        if len(results) >= top_k:
+            break
+
+    return localize_response({"source_id": doc_id, "similar": results}, lang)
 
 
 # ---------- Tool 5: /duplicates ----------
-@app.post("/duplicates")
+@app.post("/duplicates", dependencies=[Depends(require_api_key)])
 def duplicates(req: ThresholdRequest):
-    scores, ids = index.search(doc_vectors, len(DOCUMENTS))
+    # Only compare EN vectors to avoid EN↔TH self-matches
+    en_vecs = state["doc_vectors"][0::2]
+    scores, ids = state["index"].search(en_vecs, len(DOCUMENTS))
 
-    seen = set()
-    groups = []
-    for row_scores, row_ids in zip(scores, ids):
-        for score, idx in zip(row_scores, row_ids):
-            if idx == -1 or score < req.threshold:
-                continue
-            pair = tuple(sorted((int(idx), int(idx))))
-            # Build duplicate pairs; avoid self-matches
-            # We use the outer loop doc id via row index later
-        # handled below
-
-    # Simpler: build pairs
     pairs = set()
     for i, (row_scores, row_ids) in enumerate(zip(scores, ids)):
         for score, idx in zip(row_scores, row_ids):
             idx = int(idx)
-            if idx == -1 or idx == i or score < req.threshold:
+            if idx == -1 or idx % 2 != 0:
+                continue  # only EN vectors
+            other = idx // 2
+            if other == i or score < req.threshold:
                 continue
-            pairs.add(tuple(sorted((i, idx))))
+            pairs.add(tuple(sorted((i, other))))
 
+    groups = []
     for a, b in pairs:
         groups.append({
-            "doc_a": {"id": a, "title": id_to_doc[a]["title"]},
-            "doc_b": {"id": b, "title": id_to_doc[b]["title"]},
+            "doc_a": localize_doc(state["id_to_doc"][a], req.lang),
+            "doc_b": localize_doc(state["id_to_doc"][b], req.lang),
         })
-    return {"threshold": req.threshold, "duplicate_pairs": groups}
+    return localize_response(
+        {"threshold": req.threshold, "duplicate_pairs": groups}, req.lang
+    )
 
 
 # ---------- Tool 6: /suggest ----------
-@app.post("/suggest")
+@app.post("/suggest", dependencies=[Depends(require_api_key)])
 def suggest(req: SuggestRequest):
-    q_vec = model.encode([req.partial], normalize_embeddings=True).astype("float32")
-    scores, ids = index.search(q_vec, 5)
-
-    suggestions = []
-    for score, idx in zip(scores[0], ids[0]):
-        if idx == -1:
-            continue
-        suggestions.append(id_to_doc[int(idx)]["title"])
-    return {"partial": req.partial, "suggestions": suggestions}
+    hits = search_docs(req.partial, 5)
+    suggestions = [
+        pick(state["id_to_doc"][doc_id]["title"], req.lang)
+        for _, doc_id in hits
+    ]
+    return localize_response(
+        {"partial": req.partial, "suggestions": suggestions}, req.lang
+    )
 
 
 # ---------- Tool 7: /clusters ----------
-@app.post("/clusters")
+@app.post("/clusters", dependencies=[Depends(require_api_key)])
 def clusters(req: ClusterRequest):
+    en_vecs = state["doc_vectors"][0::2]
     n = min(req.num_clusters, len(DOCUMENTS))
     km = KMeans(n_clusters=n, random_state=42, n_init=10)
-    labels = km.fit_predict(doc_vectors)
+    labels = km.fit_predict(en_vecs)
 
     grouped = {}
     for doc, label in zip(DOCUMENTS, labels):
-        grouped.setdefault(int(label), []).append({
-            "id": doc["id"],
-            "title": doc["title"],
-        })
-    return {"num_clusters": n, "clusters": grouped}
+        grouped.setdefault(int(label), []).append(
+            localize_doc(doc, req.lang)
+        )
+    return localize_response(
+        {"num_clusters": n, "clusters": grouped}, req.lang
+    )
