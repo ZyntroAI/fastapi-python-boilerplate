@@ -1,3 +1,5 @@
+# Freemium Flow
+
 Freemium flow suggestion (inspired by the Vercel vs Render Docker comparison)
 
 Core positioning
@@ -27,7 +29,7 @@ Suggested freemium user journey
 ◦ WebSocket connections that need longer-lived sessions without reconnect handling.
 
 4. Upgrade paths (clear, non-intrusive)
-◦ Starter / Pro (pay-as-you-go Active CPU or small always-on instances) 
+◦ Starter / Pro (pay-as-you-go Active CPU or small always-on instances)
 ▪ Higher concurrency & duration limits.
 ▪ Manual or basic autoscaling.
 ▪ Private networking.
@@ -50,10 +52,10 @@ Pricing psychology alignment
 • Most teams will start free on HTTP containers and graduate when they need workers, disks, or steady load.
 
 This flow maximizes free-user acquisition and developer delight while creating natural, high-intent upgrade moments exactly where the two platforms’ strengths diverge.
-https://grok.com/share/c2hhcmQtMg_760a997f-1b2e-422b-9d6d-d863991bedd9
 
+[Grok reference](https://grok.com/share/c2hhcmQtMg_760a997f-1b2e-422b-9d6d-d863991bedd9)
 
-Vercel Container Registry (VCR) optimization focuses on making container images boot as fast as possible on Fluid compute (for both Vercel Functions and Vercel Sandbox).
+## Vercel Container Registry (VCR) optimization focuses on making container images boot as fast as possible on Fluid compute (for both Vercel Functions and Vercel Sandbox)
 
 Core optimization mechanism
 When you push an image to vcr.vercel.com, VCR automatically optimizes it in the background:
@@ -72,7 +74,6 @@ bash
 docker buildx build \
   --platform linux/amd64,linux/arm64 \
   --output "type=image,name=vcr.vercel.com/team-slug/project-slug/my-repository:latest,push=true,oci-mediatypes=true,compression=zstd,compression-level=3,force-compression=true"
-
 
 Why this helps:
 • zstd produces smaller layers than gzip and enables faster snapshot creation/boots.
@@ -105,8 +106,6 @@ Image config blob
 Storage price
 $0.10 / GB
 
-
-
 Plan limits (repositories / images / tags) scale from Hobby → Pro → Enterprise.
 
 How it ties into Fluid compute
@@ -115,17 +114,14 @@ How it ties into Fluid compute
 • For Sandbox: the image must be ready (optimized) before Sandbox.create() succeeds; check the readiness status on the repository page if you hit image_not_ready.
 
 Practical takeaway
+
 1. Always push with zstd via Buildx.
 2. Let VCR do the background snapshot optimization.
 3. Rely on the streaming boot model + Fluid compute for fast starts and scale-to-zero economics.
 
 This combination is what makes Docker-on-Vercel feel much closer to a traditional always-on server while still giving you the cost and operational benefits of serverless.
 
-
-
-
 INVESTIGATE ZSTD​COMPRESSION BENEFITS​ skill-creator skill
-
 
 ───
 
@@ -167,7 +163,6 @@ docker buildx build \
   --output "type=image,name=IMAGE_REF,push=true,oci-mediatypes=true,compression=zstd,compression-level=3,force-compression=true" \
   .
 
-
 • compression=zstd — enable zstd layers.
 • compression-level=3 — good default (Vercel recommendation). Raise to 9 for extra size savings if build time is acceptable.
 • force-compression=true — recompress every layer.
@@ -182,7 +177,6 @@ Compatibility Notes
 • For maximum backward compatibility some pipelines publish dual gzip + zstd variants with gzip listed first in the index.
 
 Quick Decision Guide
-
 
 Goal
 Choice
@@ -204,8 +198,6 @@ Extreme archival ratio
 xz or zstd-19+
 high
 
-
-
 Related Vercel / Registry Context
 
 When pushing to Vercel Container Registry the zstd layers feed directly into the background “precompiled snapshot” optimization used by Fluid compute and Sandbox. Smaller, faster-to-decompress layers translate into quicker scale-from-zero boots.
@@ -220,16 +212,17 @@ Your positioning is exactly right:
 - *Free = Vercel model:* HTTP-only, scale-to-zero, Active CPU billing, preview URL per PR. This is developer delight and viral acquisition.
 - *Paid = Render model:* Always-on, background workers, cron, disks, predictable instance pricing. This is where real production pain lives.
 
-Where you can make the conversion feel _non-punitive_:
+Where you can make the conversion feel *non-punitive*:
 
 *Add 3 conversion micro-copy moments:*
+
 - On first cold start >1.5s: "Want <300ms always-warm? Move this service to Starter always-on."
 - When user `docker run` with `-v`: "Free tier has no persistent disks. Add a disk on Pro — note: disks = no horizontal scale + 10-30s deploy downtime."
 - When logs show WebSocket disconnect: "Free tier kills idle HTTP after X sec. Upgrade for long-lived sessions."
 
 Your hybrid suggestion is key: *Keep frontend/API on scale-to-zero free, move worker/disk to paid always-on.* That mirrors how most Render customers already architect. Provide a Blueprint that does that in one click.
 
-2. Vercel Container Registry (VCR) — Why It Boots Fast
+### 1. Vercel Container Registry (VCR): why it boots fast
 
 This is not a normal registry pull. What you pasted is correct:
 
@@ -240,27 +233,33 @@ This is not a normal registry pull. What you pasted is correct:
 Result: Large images (2-5GB ML images) don't pay full pull cost on cold start. That's why Vercel feels like always-on while still being serverless.
 
 *Limits you noted:*
+
 - Compressed layer ≤ 500 MB, total image ≤ 15 GB, manifest ≤ 4 MB
 - Storage $0.10/GB
 - Only gzip or zstd accepted
 
-3. zstd Deep Dive — Why It's Non-Negotiable in 2026
+1. zstd Deep Dive — Why It's Non-Negotiable in 2026
 
 You called out `zstd-compression` skill — here's the investigation:
 
-*Meta's Zstandard vs gzip for containers:*
-Metric	gzip	zstd lvl 3	zstd lvl 9
-Compression ratio	baseline	20-30% smaller	35-50% smaller
-Decompression	1x	2-3x faster	2-3x faster (still)
-Compression speed	1x	3-5x faster (mt)	~1x
-Multi-thread	No (unless pigz)	Yes native	Yes native
-*Real numbers:*
+### Meta's Zstandard vs gzip for containers
+
+| Metric | gzip | zstd level 3 | zstd level 9 |
+| --- | ---: | ---: | ---: |
+| Compression ratio | baseline | 20–30% smaller | 35–50% smaller |
+| Decompression | 1× | 2–3× faster | 2–3× faster |
+| Compression speed | 1× | 3–5× faster (multithreaded) | ~1× |
+| Multithreading | No (unless pigz) | Yes, native | Yes, native |
+
+### Real numbers
+
 - AWS Fargate: 27% faster task startup with zstd
 - Depot Labs: ∼60% faster decompress than pigz
 - Immich/Home Assistant images: 18-49% size reduction
 - For VCR specifically: Smaller zstd layers = faster VHS snapshot creation + faster streaming boot on Fluid
 
-*Why decompression speed matters more than size:*
+### Recommended pipeline — the Vercel-endorsed form
+
 Cold start = `download + decompress + runtime init`. On Fluid, download is streamed, so decompress is the bottleneck. zstd decompress is constant-time fast regardless of compression level — you can push lvl 9 for size without hurting boot.
 
 *Recommended pipeline — the Vercel-endorsed form:*
@@ -268,31 +267,35 @@ docker buildx build \
   --platform linux/amd64,linux/arm64 \
   --output "type=image,name=vcr.vercel.com/$TEAM/$PROJECT/$REPO:$SHA,push=true,oci-mediatypes=true,compression=zstd,compression-level=3,force-compression=true" \
   .
+
 - `compression=zstd` — essential
 - `compression-level=3` — default, perfect for previews. Use `9` for production images where build time is okay
 - `force-compression=true` — recompress all layers, even base
 - `oci-mediatypes=true` — required for proper OCI zstd media types
 
 *Compatibility in 2026:*
+
 - Supported: Docker 23+, containerd, BuildKit, ECR, GHCR, VCR, most K8s
-- VCR rejects uncompressed
+
+### 4. How to apply this to your freemium p
+
 - If you need legacy support, publish dual manifest: zstd first, gzip fallback second
 
-4. How to Apply to YOUR Freemium Product
+1. How to Apply to YOUR Freemium Product
 
 If you're building a Vercel vs Render competitor:
 
 1. *Enforce zstd on free tier:* Make your build pipeline auto-use Buildx + zstd. Free users get fastest cold starts = better DX = better retention.
 2. *Show cost projection dashboard:* "This image: gzip 1.2GB / 4.1s cold start vs zstd 0.78GB / 1.9s cold start. You saved $X in Active CPU."
-3. *Conversion trigger tied to image size:* If user pushes >1GB gzip image, banner: "Switch to zstd build — 35% faster deploys on free tier. One-click fix."
-4. *For paid always-on:* Offer choice: "Keep scale-to-zero with zstd for API, use always-on with disk for worker" — that's your Blueprint from section 1.
+3. *Conversion trigger tied to image size:and Dockerfile.vercel best practices and dashboard copy for those five conversion triggers?
 
-Want me to draft the exact Blueprint YAML / http://Dockerfile.vercel best practices and the dashboard copy for those 5 conversion triggers?
+## Full implementation kit
 
+### 1. Dockerfile.vercel best p
 
 Perfect — here's the full implementation kit for that hybrid freemium model. Copy-paste ready.
 
-1. http://Dockerfile.vercel Best Practices (zstd-optimized)
+1. <http://Dockerfile.vercel> Best Practices (zstd-optimized)
 
 This is the file Vercel looks for. Make it cache-efficient + zstd-friendly.
 
@@ -331,6 +334,7 @@ LABEL com.vercel.fluid.concurrency="10"
 LABEL com.vercel.fluid.max-duration="30s"
 *Build command — enforce in CI for free tier:*
 .github/workflows/deploy.yml
+
 - name: Build & Push to VCR
   run: |
     docker buildx build \
@@ -339,7 +343,7 @@ LABEL com.vercel.fluid.max-duration="30s"
       -f Dockerfile.vercel .
 Logic: PRs use `lvl 3` (fast), main uses `lvl 9` (smallest for prod).
 
-2. Blueprints / IaC — The Hybrid Freemium Killer
+1. Blueprints / IaC — The Hybrid Freemium Killer
 
 This is the one-click migration helper you mentioned.
 
@@ -348,7 +352,9 @@ blueprint.yaml — Vercel/Render style hybrid
 version: 1
 
 services:
-  # FREE TIER: Scales to zero, Active CPU
+
+# FREE TIER: Scales to zero, Active CPU
+
   api:
     name: api-frontend
     type: web
@@ -368,7 +374,8 @@ services:
       maxDuration: 30s
       concurrency: 10
 
-  # PAID CONVERSION: Always-on worker when they need it
+# PAID CONVERSION: Always-on worker when they need it
+
   worker:
     name: background-worker
     type: worker
@@ -383,11 +390,12 @@ services:
       REDIS_URL: ${queue.url}
     triggers:
       - type: cron
-        schedule: "*/5 * * * *"
+        schedule: "*/5* ** *"
         # If user tries to add this on free, show upgrade modal
         requiresPlan: starter
 
-  # PAID CONVERSION: Disk = no horizontal scale
+# PAID CONVERSION: Disk = no horizontal scale
+
   uploads:
     name: uploads-disk
     type: web
@@ -409,10 +417,11 @@ addons:
     type: redis
     plan: free
 *Dashboard logic for one-click migration:*
+
 - Button: `[ Move worker to always-on ]` → changes `api.worker.plan` from `free` to `starter`
 - Button: `[ Add persistent disk ]` → auto-sets `max:1` and shows warning modal
 
-3. Dashboard Copy — 5 Conversion Triggers
+1. Dashboard Copy — 5 Conversion Triggers
 
 These are non-intrusive, high-intent. Place as inline banners, not popups.
 
@@ -457,7 +466,9 @@ This keeps your freemium acquisition flywheel (free previews forever) while crea
 
 Want me to generate the actual React component for that cost projection calculator (`always-on vs Active CPU`)?
 
-Here's a production-ready React component. Tailwind + TypeScript, no dependencies. Drop it into `components/CostProjection.tsx`.
+Here's a production-ready React "If this traffic ran always-on vs Active CPU" plus zstd savings.
+
+```tsxonents/CostProjection.tsx`.
 
 It does exactly what you asked: *"If this traffic ran always-on vs Active CPU"* + shows zstd savings.
 // components/CostProjection.tsx
@@ -499,7 +510,7 @@ export default function CostProjection({
   };
 
   const calc = useMemo(() => {
-    const activeGbSeconds = (requests * (avgDuration / 1000) * PRICING.memoryGb);
+    const activeGbSeconds = (requests *(avgDuration / 1000)* PRICING.memoryGb);
     const billableGbSeconds = Math.max(0, activeGbSeconds - PRICING.freeActiveCpuGbSec);
     const activeCpuCost = billableGbSeconds * PRICING.activeCpuPerGbSecond;
 
@@ -545,7 +556,7 @@ export default function CostProjection({
 
   return (
     <div className="w-full max-w-4xl mx-auto bg-[#0a0a0a] border border-zinc-800 rounded-2xl p-6 text-zinc-100 font-sans">
-      {/* Header */}
+      {/*Header*/}
       <div className="flex items-center justify-between mb-6">
         <div>
           <h3 className="text-lg font-semibold">Cost Projection: Active CPU vs Always-On</h3>
@@ -662,7 +673,8 @@ import CostProjection from '@/components/CostProjection';
 const metrics = await getMetrics(serviceId); // { requests, avgDuration, imageSizeGzip, imageSizeZstd }
 
 <CostProjection
-  initialRequests={metrics.requests30d}
+
+```initialRequests={metrics.requests30d}
   initialAvgDurationMs={metrics.p95Duration}
   initialImageSizeGbGzip={metrics.imageSizeGzip}
   initialImageSizeGbZstd={metrics.imageSizeZstd}
