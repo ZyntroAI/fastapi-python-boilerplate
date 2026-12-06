@@ -22,3 +22,30 @@ alembic upgrade head
 
 # Start server
 uvicorn app.main:app --reload
+### Docker
+
+```
+docker-compose up -d
+```
+
+## 📖 Documentation
+
+- API Docs: [http://localhost:8000/docs](http://localhost:8000/docs)
+- Alternative: [http://localhost:8000/redoc](http://localhost:8000/redoc)
+
+## 🧪 Run Tests
+
+```
+pytest
+```
+
+```
+
+---
+
+## 📁 `app/` Directory
+
+### `app/__init__.py`
+```python
+__version__ = "0.1.0"
+```
