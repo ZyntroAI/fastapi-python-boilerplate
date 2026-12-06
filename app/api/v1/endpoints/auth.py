@@ -1,35 +1,43 @@
-from datetime import timedelta
+# app/api/v1/endpoints/auth.py
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
-from app.config import settings
-from app.api.dependencies import DbSession
-from app.schemas.token import Token
-from app.schemas.user import UserCreate, UserResponse
-from app.services.user_service import authenticate_user, create_user
-from app.core.security import create_access_token
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
-router = APIRouter()
+from app.api.rate_limit import rate_limit_by_ip
+from app.config import Settings, get_settings
+from app.core.security import create_access_token, verify_password
+from app.db.session import get_session
+from app.models.user import User
 
-
-@router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
-def register(db: DbSession, user_in: UserCreate):
-    user = create_user(db, user_in)
-    return user
+router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-@router.post("/login", response_model=Token)
-def login(
-    db: DbSession,
-    form_data: OAuth2PasswordRequestForm = Depends()
-):
-    user = authenticate_user(db, form_data.username, form_data.password)
-    if not user:
+class TokenOut(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+
+
+@router.post(
+    "/login",
+    response_model=TokenOut,
+    dependencies=[Depends(rate_limit_by_ip("login", limit=5, window=60))],
+)
+async def login(
+    form: Annotated[OAuth2PasswordRequestForm, Depends()],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> TokenOut:
+    email = form.username.strip().lower()
+    user = await session.scalar(select(User).where(User.email == email))
+    password_ok = await verify_password(form.password, user.hashed_password if user else None)
+    if not password_ok or user is None or not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
+            headers={"WWW-Authenticate": "Bearer"},
         )
-    access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    access_token = create_access_token(
-        data={"sub": str(user.id)}, expires_delta=access_token_expires
-    )
-    return {"access_token": access_token, "token_type": "bearer"}
+    return TokenOut(access_token=create_access_token(str(user.id), settings))
