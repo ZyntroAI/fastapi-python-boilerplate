@@ -19,9 +19,6 @@ python
 from config import EMBEDDING_MODEL
 # ...
 state["model"] = SentenceTransformer(EMBEDDING_MODEL)
-# ---------- Global state ----------
-state = {}
-
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -283,9 +280,10 @@ def clusters(req: ClusterRequest):
 
     grouped = {}
     for doc, label in zip(DOCUMENTS, labels):
-        grouped.setdefault(int(label), []).append(
-            localize_doc(doc, req.lang)
-        )
+        grouped.setdefault(int(label), []).append({
+            "id": doc["id"],
+            "title": pick(doc["title"], req.lang),   # ← ให้ title เคารพ lang
+        })
     return localize_response(
         {"num_clusters": n, "clusters": grouped}, req.lang
     )
