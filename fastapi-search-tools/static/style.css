@@ -61,3 +61,15 @@
 #toast.show {
   @apply opacity-100;
 }
+
+/* ปุ่ม icon ทั่วไป */
+.icon-btn {
+  @apply px-2 py-1 text-lg rounded
+         hover:bg-slate-100 dark:hover:bg-slate-700 transition;
+}
+
+/* แต่ละรายการใน history */
+.history-item {
+  @apply px-3 py-2 rounded cursor-pointer text-sm
+         hover:bg-slate-100 dark:hover:bg-slate-700 truncate;
+}
