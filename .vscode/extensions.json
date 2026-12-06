@@ -7,11 +7,19 @@
     "bradlc.vscode-tailwindcss",
     "charliermarsh.ruff",
     "ms-python.python",
+"ms-python.vscode-pylance",
+  "ms-python.black-formatter",
     "ms-azuretools.vscode-docker",
+"semanticdiff.semanticdiff",
     "ms-vscode-remote.remote-containers",
     "eamodio.gitlens",
     "github.copilot",
     "github.copilot-chat",
-    "editorconfig.editorconfig"
+    "editorconfig.editorconfig",
+"yzhang.markdown-all-in-one",
+"binaryify.one-dark-pro",
+    "pkief.material-icon-theme"
   ]
 }
+
+  
