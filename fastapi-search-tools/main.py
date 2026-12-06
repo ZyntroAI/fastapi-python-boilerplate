@@ -14,7 +14,10 @@ from collections import Counter
 from documents import DOCUMENTS
 from i18n import Lang, pick, localize_doc, localize_response
 from auth import require_api_key
-
+python
+from config import EMBEDDING_MODEL
+# ...
+state["model"] = SentenceTransformer(EMBEDDING_MODEL)
 # ---------- Global state ----------
 state = {}
 
