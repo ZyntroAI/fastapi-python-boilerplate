@@ -1,37 +1,24 @@
-"""Central settings (next step #6).
-
-Install: pip install pydantic-settings
-Reads everything from environment variables / a .env file, replacing the
-ad-hoc os.getenv() calls scattered across middleware modules.
-"""
-
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings
+from typing import Optional
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(
-        env_file=".env", env_file_encoding="utf-8", extra="ignore"
-    )
+    # App
+    APP_NAME: str = "FastAPI Boilerplate"
+    DEBUG: bool = True
+    API_V1_STR: str = "/api/v1"
 
-    cors_origins: str = "http://localhost:3000,http://localhost:8000,http://127.0.0.1:3000"
-    rate_limit_per_minute: int = 60
-    rate_limit_window_seconds: int = 60
-    hook_secret: str = ""
-    hook_max_skew_seconds: int = 300
-    jwt_secret: str = ""
-    jwt_algorithm: str = "HS256"
-    redis_url: str | None = None
-    trusted_hosts: str = "localhost,127.0.0.1"
-    sentry_dsn: str = ""
-    environment: str = "development"
+    # Database
+    DATABASE_URL: str = "sqlite:///./dev.db"
 
-    @property
-    def cors_origin_list(self) -> list[str]:
-        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+    # Security
+    SECRET_KEY: str = "change_this_to_a_secure_random_key_in_production"
+    ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
 
-    @property
-    def trusted_host_list(self) -> list[str]:
-        return [h.strip() for h in self.trusted_hosts.split(",") if h.strip()]
+    class Config:
+        env_file = ".env"
+        case_sensitive = True
 
 
 settings = Settings()
