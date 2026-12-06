@@ -24,12 +24,12 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@<checkout-v4-SHA> # v4
         with:
           fetch-depth: 0
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@<setup-node-v4-SHA> # v4
         with:
           node-version: '20'
           cache: 'npm' # or 'yarn' / 'pnpm'
@@ -45,7 +45,7 @@ jobs:
 
       - name: Deploy to Preview (Static)
         # Example: Deploy to GitHub Pages, Netlify, Vercel, S3, or Supabase
-        uses: peaceiris/actions-gh-pages@v4
+        uses: peaceiris/actions-gh-pages@<gh-pages-v4-SHA> # v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./dist # or ./build
@@ -70,10 +70,10 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@<checkout-v4-SHA> # v4
 
       - name: Remove preview files
-        uses: peaceiris/actions-gh-pages@v4
+        uses: peaceiris/actions-gh-pages@<gh-pages-v4-SHA> # v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./dist
