@@ -2,7 +2,13 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 app = FastAPI(title="FastAPI Python Boilerplate", version="1.0.0")
+# ตัวอย่างการใช้ fastapi-cachex (ต้องติดตั้งก่อน: pip install fastapi-cachex)
+from fastapi_cache.decorator import cache
 
+@router.get("/health", response_model=HealthResponse)
+@cache(ttl=60) # ✅ cache ผลลัพธ์ 60 วินาที
+async def health_check():
+    ...
 # ==========================================
 # 🌐 CORS Configuration
 # ==========================================
