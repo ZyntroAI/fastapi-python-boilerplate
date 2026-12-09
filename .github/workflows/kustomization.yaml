@@ -1,0 +1,15 @@
+# Example overlay: the base in k8s/, plus the optional provider egress, with the provider's range set.
+# Replace the cidr value with the range your provider publishes. Do not use 0.0.0.0/0.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../k8s
+  - ../../optional/llm-egress
+patches:
+  - target:
+      kind: NetworkPolicy
+      name: chat-api-llm-egress
+    patch: |-
+      - op: replace
+        path: /spec/egress/0/to/0/ipBlock/cidr
+        value: "198.51.100.0/24"
