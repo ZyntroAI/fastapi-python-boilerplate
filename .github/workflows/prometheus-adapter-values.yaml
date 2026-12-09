@@ -1,0 +1,17 @@
+# Helm values for prometheus-adapter (chart prometheus-community/prometheus-adapter).
+# Turns chat_sse_subscribers into a per-pod metric that the HorizontalPodAutoscaler can read.
+# Check the rule against your chart version. The rules key layout has changed across releases.
+rules:
+  default: false
+  custom:
+    - seriesQuery: 'chat_sse_subscribers{namespace!="",pod!=""}'
+      resources:
+        overrides:
+          namespace:
+            resource: namespace
+          pod:
+            resource: pod
+      name:
+        matches: "^chat_sse_subscribers$"
+        as: "chat_sse_subscribers"
+      metricsQuery: 'sum(<<.Series>>{<<.LabelMatchers>>}) by (<<.GroupBy>>)'
