@@ -1,0 +1,28 @@
+# Only the ingress controller and the monitoring namespace may reach the API pods, on port 8000.
+# Any other namespace is denied. NetworkPolicy filters by source and port, not by URL path, so
+# /metrics stays reachable from the monitoring namespace, and the ingress path rules keep it
+# off the public internet. Enforced only by a CNI that supports NetworkPolicy.
+# The namespace names are assumptions. Change them if your controller or Prometheus lives elsewhere.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: chat-api-ingress
+  labels:
+    app.kubernetes.io/part-of: chat
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: chat-api
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - protocol: TCP
+          port: 8000
