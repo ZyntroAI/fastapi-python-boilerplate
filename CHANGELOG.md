@@ -1,5 +1,103 @@
 # Changelog
-
+# Changelog
+ 
+## Unreleased
+ 
+- Sample app: integration tests against a real `redis-server` (shared history, cross-replica pub/sub, and recovery after a Redis restart). They skip when the binary is missing.
+- Sample app: `scripts/e2e_two_replicas.py` starts Redis and two uvicorn replicas, then checks that a message posted on one reaches a live SSE subscriber on the other.
+- Sample app: `Dockerfile` and `docker-compose.yml` for one Redis and two API replicas. These are not run in the sandbox, which has no Docker daemon.
+- `check.sh` runs the two-replica check when `redis-server` exists. The release workflow installs `redis-server` before the gates.
+- `scripts/e2e_two_replicas.py` also checks replicas that are already running (`--replica-a`, `--replica-b`). `scripts/compose_check.sh` uses that mode against docker compose.
+- Kubernetes manifests in `examples/sample_app/k8s/`: Redis, two API replicas with startup, readiness, and liveness probes, a PodDisruptionBudget, a NetworkPolicy, and an Ingress with SSE settings. Validated offline against the 1.31 schema.
+- `GET /metrics` exports `chat_sse_subscribers` and `chat_fanout_listener_up` in the Prometheus text format. It is hidden from OpenAPI and not routed by the ingress.
+- HorizontalPodAutoscaler for `chat-api`, on CPU and on subscribers per pod. Monitoring fragments for prometheus-adapter and Prometheus are in `k8s/monitoring/`.
+- NetworkPolicy `chat-api-ingress` admits traffic to the API pods only from the `ingress-nginx` and `monitoring` namespaces, on port 8000.
+- NetworkPolicy `chat-api-egress` limits API egress to Redis and cluster DNS. An LLM provider needs its own rule.
+- Dependency locks: `requirements.txt` (runtime) and `requirements-test.txt` (test) are compiled with pip-tools and pin every package with SHA-256 hashes. The Dockerfile installs with `--require-hashes`, and the CI workflows do too. `requirements.in` and `requirements-test.in` hold the top-level requirements.
+- Sample app dependencies split: `requirements.txt` is runtime only and is what the Dockerfile installs. Test and tooling dependencies moved to `requirements-test.txt`.
+- CI workflow `sample-container` builds the image, checks it runs as uid 10001, and runs the two-replica compose check. `compose_check.sh` prints the compose logs when it fails.
+- Redis outage behaviour: readiness covers only the items API and no longer depends on Redis, so an outage does not remove a replica from rotation. Chat POSTs, stream opens, and history return 503 `chat_unavailable` with `Retry-After`, and open SSE streams end within about a second. `/health/chat` reports fan-out for dashboards and alerts. It is not a probe.
+- Relay hardening: a deeply nested or malformed payload no longer stops the Redis listener. `decode_message` raises `ValueError` for every malformed input. A message is delivered only to the room its channel names, so a payload cannot be spoofed into another room.
+- Fan-out listener supervision: any unexpected error in the Redis listener is logged with its traceback, and the listener restarts with backoff. The backoff grows while the listener keeps failing, and starts over only after a session that ran for 30 seconds. Cancellation still stops it.
+- Ticket expiry accepts plain digits only, so one ticket has one spelling.
+- Type checking: `mypy --strict` runs on `app` and `services` in `check.sh`, and the dependency accessors are typed.
+- Dockerfile lint: `check.sh` runs hadolint v2.12.0 when it is installed. The `sample-container` workflow installs it with a pinned SHA-256 and lints the Dockerfile first.
+- `check.sh` renders the base and the provider overlay with kustomize, and `scripts/check_kustomize.py` checks that the overlay adds only the provider rule. The release workflow installs kustomize 5.4.3 and verifies its checksum, so the gate runs in CI.
+- Optional LLM provider egress in `deploy/optional/llm-egress/`, with an example overlay in `deploy/overlays/llm-provider/` that sets the range by JSON patch. The base stays unchanged. Rendered with kustomize 5.4.3 in the sandbox.
+- Ingress routes only `/items`, `/chat`, and `/health`. The Deployment no longer sets `replicas`.
+- Dockerfile runs as numeric uid 10001, so the pod's `runAsNonRoot` can be verified from the image.
+- `check.sh` validates `docker-compose.yml` when a compose tool is present. The config was validated with docker-compose 1.29.2. The image was not built, because the sandbox cannot reach a container registry.
+ 
+## 0.8.0
+ 
+- Live fan-out across replicas. With `REDIS_URL` set, each message is published to Redis pub/sub and every replica delivers it to its own subscribers. Before this, live delivery stayed inside one process.
+- `ChatService` publishes through a `Relay`. `LocalRelay` is the single-process default. Code that built `ChatService` directly must pass a relay instead of the connection manager.
+- Readiness reports the fan-out listener, so a replica whose listener is down leaves rotation.
+- The listener reconnects with backoff after Redis failures and skips malformed events without stopping.
+- Consumer example and README pin v0.8.0.
+ 
+## 0.7.0
+ 
+- Sample app: chat components. ConnectionManager fans out to bounded per-subscriber queues, and a slow subscriber is dropped and reloads history. The SSE stream sends heartbeats and unsubscribes on every exit path.
+- Sample app: message history with an in-memory store and a Redis store behind one Protocol. Both bound history per room, and the Redis append is pipelined.
+- Sample app: stream tickets. A backend exchanges the API key for an HMAC-signed, room-bound ticket that expires after 60 seconds by default. `EventSource` carries the ticket in its query string.
+- GL011 now checks Redis client constructors and accepts `socket_timeout`.
+- Readiness reports the chat component.
+- Reference chat widget in `chat-plugin-reference/widget/`: bilingual TH/EN, dark slate theme, 44px touch targets, EventSource with a fresh ticket on every connect, backoff reconnect, and text-only rendering. Tested in jsdom with a fake EventSource. It is a reference and does not change any existing frontend.
+- `check.sh` runs the widget tests when npm is installed. Otherwise it prints a SKIPPED line.
+- Consumer example and README pin v0.7.0.
+ 
+## 0.6.0
+ 
+- Added GL020: `==` or `!=` on a secret-looking name must use `hmac.compare_digest`.
+- Sample app components: API-key auth dependency (fails closed, constant-time), request-ID middleware (pure ASGI, validated ids, log filter), and public liveness and readiness endpoints.
+- Breaking for the sample app: items routes require `X-API-Key`. `api_key` no longer has a placeholder default. Unset means 503.
+- Drift guard: every rule must appear in both the README table and the guideline.
+- Consumer example and README pin v0.6.0.
+ 
+## 0.5.0
+ 
+- Added GL019: a completion call (`chat.completions.create`, `messages.create`, `responses.create`) must sit in a `try` that catches a typed exception. Warning, because the mapping can live in another module.
+- Sample app: `POST /items/{id}/summary` shows the pattern. The provider client is injected, timeouts and connection failures become `SummaryUnavailableError`, and one handler returns 503.
+- Consumer example and README pin v0.5.0.
+- Documented that the pre-commit hook and reusable workflow run with `--strict`, so warnings block. Verified end to end at tag v0.5.0.
+ 
+- Kit's own pre-commit config excludes the deliberately broken `examples/violations/` fixture from the checker hook. Verified end to end: a consumer repo pinned to a git tag gets pass, block, and out-of-scope behaviour as expected.
+- Drift guards: the consumer example must pin the current release, and the release workflow must use trusted publishing.
+ 
+- Sample app: SSE keep-alive heartbeat (`: keep-alive`) on idle streams, implemented with a producer task so the generator is never cancelled through `wait_for`.
+- Sample app: heartbeat interval is config-driven (`sse_heartbeat_seconds`).
+- Sample app: the queue between producer and response loop is bounded, so a slow client cannot make the producer buffer without limit.
+- Sample app: producer cleanup uses `asyncio.gather(..., return_exceptions=True)`. The earlier `suppress(CancelledError)` also swallowed cancellation from outside, such as shutdown.
+- Guideline: SSE streaming and cancellation rules.
+ 
+## 0.4.0
+ 
+- Added GL018: `suppress(CancelledError)` and `except CancelledError` without `raise` swallow cancellation and are errors.
+- Added a release guard (`python -m guidelines.release vX.Y.Z`) so a tag must match `pyproject.toml`.
+- Added `release.yml`: verify, build, publish to PyPI through trusted publishing, and create the GitHub release on `v*.*.*` tags.
+- Added `guidelines-reusable.yml`: consumers call it with a pinned `guidelines-version`.
+- Added `examples/consumer/` and a Dependabot configuration that bumps pre-commit `rev` and workflow references.
+- Sample app: producer cleanup uses `gather` instead of `suppress(CancelledError)`, which was found and fixed during this release.
+ 
+## 0.3.0
+ 
+- Added GL016: LLM SDK clients (Groq, OpenAI) must set `max_retries` explicitly.
+- Added GL017: SSE responses must send `Cache-Control` and `X-Accel-Buffering` so ingress proxies stream instead of buffering.
+- Added `--version`.
+- Sample app streaming endpoint now sends proxy-safe headers, and its test asserts them.
+ 
+## 0.2.0
+ 
+- Added GL011 to GL015: client timeouts, per-request clients, async generator cleanup, fire-and-forget tasks, hardcoded secrets.
+- Monorepo discovery, `--files` pre-commit mode, `--format github`, `--disable` and `pyproject.toml` configuration.
+- Packaged as the `fastapi-guidelines` command, with a pre-commit hook definition.
+- Streaming example in the sample app.
+ 
+## 0.1.0
+ 
+- Initial checker (GL000 to GL010), sample app, and CI gate.
+ 
 All notable changes to this repository. Dates are UTC.
 
 Open problems and known blockers are tracked separately in
