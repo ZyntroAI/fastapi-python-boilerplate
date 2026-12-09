@@ -1,0 +1,40 @@
+# Limits outbound traffic from the API pods to Redis and cluster DNS. Everything else is denied.
+# Enforced only by a CNI that supports NetworkPolicy.
+#
+# Two things this does NOT allow:
+# - An LLM provider, such as api.groq.com. NetworkPolicy matches IPs and pods, not hostnames.
+#   If the summarizer calls a provider, add an egress rule for it. A CNI with FQDN policies,
+#   such as Cilium, is the cleaner way to allow a hostname.
+# - Anything else the app might reach, such as an external database or a webhook.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: chat-api-egress
+  labels:
+    app.kubernetes.io/part-of: chat
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: chat-api
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: chat-redis
+      ports:
+        - protocol: TCP
+          port: 6379
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
