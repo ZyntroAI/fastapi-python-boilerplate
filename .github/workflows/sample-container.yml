@@ -1,0 +1,34 @@
+name: sample-container
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint the Dockerfile with a pinned hadolint
+        env:
+          HADOLINT_VERSION: "v2.12.0"
+          HADOLINT_SHA256: "56de6d5e5ec427e17b74fa48d51271c7fc0d61244bf5c90e828aab8362d55010"
+        run: |
+          curl -sSLf -o hadolint "https://github.com/hadolint/hadolint/releases/download/${HADOLINT_VERSION}/hadolint-Linux-x86_64"
+          echo "${HADOLINT_SHA256}  hadolint" | sha256sum -c -
+          chmod +x hadolint
+          ./hadolint examples/sample_app/Dockerfile
+      - name: Build the image and check it runs as the numeric user
+        run: |
+          docker build -t fastapi-sample:ci examples/sample_app
+          uid="$(docker run --rm --entrypoint id fastapi-sample:ci -u)"
+          test "$uid" = "10001"
+      - name: Two replicas behind one Redis, from docker compose
+        env:
+          API_KEY: ci-api-key
+          TICKET_SECRET: ci-ticket-secret
+        run: bash examples/sample_app/scripts/compose_check.sh
