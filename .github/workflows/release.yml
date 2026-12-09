@@ -1,49 +1,90 @@
-name: Release
+name: release
 
 on:
   push:
-    tags:
-      - "v*.*.*"
+    tags: ["v*.*.*"]
 
 permissions:
-  contents: write
-  packages: write
+  contents: read
 
 jobs:
-  release:
-    name: Release
+  verify:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Extract version
-        id: version
-        run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-
-      - name: Build Docker image
-        run: |
-          docker build \
-            -t ghcr.io/${{ github.repository }}:${{ steps.version.outputs.version }} \
-            -t ghcr.io/${{ github.repository }}:latest \
-            .
-
-      - name: Login to GHCR
-        uses: docker/login-action@v3
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Push image
+          python-version: "3.12"
+      - name: Tag matches pyproject version
+        run: python -m guidelines.release "$GITHUB_REF_NAME" pyproject.toml
+      - name: Install dev tools
         run: |
-          docker push ghcr.io/${{ github.repository }}:${{ steps.version.outputs.version }}
-          docker push ghcr.io/${{ github.repository }}:latest
+          python -m pip install --require-hashes -r examples/sample_app/requirements-test.txt
+          python -m pip install -r requirements-dev.txt
+      - name: Install redis-server for the integration tests
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq redis-server
+      - name: Install kustomize for the manifest render gate
+        env:
+          KUSTOMIZE_VERSION: "5.4.3"
+        run: |
+          base="https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv${KUSTOMIZE_VERSION}"
+          archive="kustomize_v${KUSTOMIZE_VERSION}_linux_amd64.tar.gz"
+          curl -sSLf -o "$archive" "$base/$archive"
+          curl -sSLf -o checksums.txt "$base/checksums.txt"
+          grep -F "$archive" checksums.txt | sha256sum -c -
+          tar -xzf "$archive" kustomize
+          sudo install -m 0755 kustomize /usr/local/bin/kustomize
+          kustomize version
+      - name: Run all gates
+        run: ./check.sh
 
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+  build:
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          generate_release_notes: true
+          python-version: "3.12"
+      - name: Build sdist and wheel
+        run: |
+          python -m pip install build
+          python -m build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  pypi:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/fastapi-guidelines/
+    permissions:
+      id-token: write  # PyPI trusted publishing, so no API token is stored
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  github-release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes
