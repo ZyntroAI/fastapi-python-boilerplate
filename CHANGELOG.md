@@ -1,6 +1,5 @@
 # Changelog
-# Changelog
- 
+
 ## Unreleased
  
 - Sample app: integration tests against a real `redis-server` (shared history, cross-replica pub/sub, and recovery after a Redis restart). They skip when the binary is missing.
