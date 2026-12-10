@@ -1,0 +1,8 @@
+{
+  "r2_buckets": [
+    {
+      "binding": "MY_BUCKET",        // valid JS identifier — becomes env.MY_BUCKET
+      "bucket_name": "my-bucket"     // exact name of your existing bucket
+    }
+  ]
+}
