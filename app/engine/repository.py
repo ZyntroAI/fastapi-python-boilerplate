@@ -1,259 +1,175 @@
-"""Persistence for durable runtime tasks (Postgres via the shared connection helper).
+from __future__ import annotations
 
-All lease-guarded writes compare the current owner, token and expiry inside the
-UPDATE so a stale worker can never finalize another worker's lease.
-"""
-
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
-from app.db import get_connection
-from app.engine.state_machine import TaskState
+from sqlalchemy import and_, or_, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.engine.models import AgentTask, OutboxEntry, OutboxStatus, TaskStatus
 
 
-class LeaseLostError(RuntimeError):
-    """Raised when the caller no longer holds the task lease."""
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
 
 
-# State literals sourced from the state machine so SQL values cannot drift from
-# the enum. Values not yet defined as enum members are kept as plain constants.
-_RUNNING = TaskState.RUNNING.value
-_SUCCEEDED = TaskState.SUCCEEDED.value
-_FAILED = TaskState.FAILED.value
-_UNKNOWN = TaskState.UNKNOWN.value
-_RETRY_PENDING = "retry_pending"
+class RuntimeRepository:
+    """Async repository implementing lease-guarded task claims, heartbeats, and outbox batching."""
 
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
 
-class TaskRepository:
-    # ------------------------------------------------------------------ #
-    # Lease-guarded finalization
-    # ------------------------------------------------------------------ #
-    def mark_succeeded(
+    async def claim_next_tasks(
         self,
-        task_id: UUID,
+        *,
         worker_id: str,
-        lease_token: UUID,
-        result: dict,
-    ) -> None:
-        with get_connection() as conn, conn.transaction():
-            row = conn.execute(
-                """
-                UPDATE execution_tasks
-                SET status = %s,
-                    result_json = %s,
-                    error_code = NULL,
-                    lease_owner = NULL,
-                    lease_token = NULL,
-                    lease_expires_at = NULL,
-                    updated_at = NOW()
-                WHERE id = %s
-                  AND status = %s
-                  AND lease_owner = %s
-                  AND lease_token = %s
-                  AND lease_expires_at > NOW()
-                RETURNING id, attempt
-                """,
-                (_SUCCEEDED, result, task_id, _RUNNING, worker_id, lease_token),
-            ).fetchone()
+        limit: int = 4,
+        lease_seconds: int = 60,
+        now: datetime | None = None,
+    ) -> list[AgentTask]:
+        """Atomically claim runnable or expired-lease tasks using SKIP LOCKED."""
+        if limit < 1:
+            return []
 
-            if row is None:
-                raise LeaseLostError("LEASE_LOST")
+        current_time = now or _utc_now()
+        lease_until = current_time + timedelta(seconds=lease_seconds)
 
-            conn.execute(
-                """
-                UPDATE execution_attempts
-                SET status = %s, finished_at = NOW()
-                WHERE task_id = %s AND attempt = %s
-                """,
-                (_SUCCEEDED, task_id, row["attempt"]),
+        runnable_filter = or_(
+            and_(
+                AgentTask.status.in_([TaskStatus.QUEUED, TaskStatus.RETRY_SCHEDULED]),
+                AgentTask.next_run_at <= current_time,
+            ),
+            and_(
+                AgentTask.status == TaskStatus.RUNNING,
+                AgentTask.lease_expires_at.is_not(None),
+                AgentTask.lease_expires_at <= current_time,
+            ),
+        )
+
+        candidate_ids_stmt = (
+            select(AgentTask.id)
+            .where(runnable_filter)
+            .order_by(AgentTask.next_run_at.asc(), AgentTask.created_at.asc())
+            .limit(limit)
+            .with_for_update(skip_locked=True)
+        )
+        candidate_ids = list((await self._session.execute(candidate_ids_stmt)).scalars().all())
+        if not candidate_ids:
+            return []
+
+        claim_stmt = (
+            update(AgentTask)
+            .where(
+                and_(
+                    AgentTask.id.in_(candidate_ids),
+                    runnable_filter,
+                )
             )
-
-            conn.execute(
-                """
-                INSERT INTO execution_events (task_id, event_type, event_data)
-                VALUES (%s, 'task.succeeded', %s)
-                """,
-                (task_id, {"attempt": row["attempt"]}),
+            .values(
+                status=TaskStatus.RUNNING,
+                lease_owner=worker_id,
+                lease_expires_at=lease_until,
+                attempts=AgentTask.attempts + 1,
+                updated_at=current_time,
             )
+            .returning(AgentTask)
+        )
+        claimed = list((await self._session.execute(claim_stmt)).scalars().all())
+        return claimed
 
-    def mark_failed(
+    async def renew_task_lease(
         self,
+        *,
         task_id: UUID,
         worker_id: str,
-        lease_token: UUID,
-        error_code: str,
-    ) -> None:
-        self._finalize(task_id, worker_id, lease_token, _FAILED, error_code)
-
-    def mark_unknown(
-        self,
-        task_id: UUID,
-        worker_id: str,
-        lease_token: UUID,
-        error_code: str,
-    ) -> None:
-        self._finalize(task_id, worker_id, lease_token, _UNKNOWN, error_code)
-
-    def _finalize(
-        self,
-        task_id: UUID,
-        worker_id: str,
-        lease_token: UUID,
-        status: str,
-        error_code: str,
-    ) -> None:
-        with get_connection() as conn, conn.transaction():
-            row = conn.execute(
-                """
-                UPDATE execution_tasks
-                SET status = %s,
-                    error_code = %s,
-                    lease_owner = NULL,
-                    lease_token = NULL,
-                    lease_expires_at = NULL,
-                    updated_at = NOW()
-                WHERE id = %s
-                  AND status = %s
-                  AND lease_owner = %s
-                  AND lease_token = %s
-                  AND lease_expires_at > NOW()
-                RETURNING id, attempt
-                """,
-                (status, error_code, task_id, _RUNNING, worker_id, lease_token),
-            ).fetchone()
-
-            if row is None:
-                raise LeaseLostError("LEASE_LOST")
-
-            conn.execute(
-                """
-                UPDATE execution_attempts
-                SET status = %s, error_code = %s, finished_at = NOW()
-                WHERE task_id = %s AND attempt = %s
-                """,
-                (status, error_code, task_id, row["attempt"]),
-            )
-
-            conn.execute(
-                """
-                INSERT INTO execution_events (task_id, event_type, event_data)
-                VALUES (%s, %s, %s)
-                """,
-                (task_id, f"task.{status}", {"error_code": error_code}),
-            )
-
-    # ------------------------------------------------------------------ #
-    # Retry scheduling (lease-guarded, returns False when the lease moved on)
-    # ------------------------------------------------------------------ #
-    def schedule_retry(
-        self,
-        task_id: UUID,
-        worker_id: str,
-        lease_token: UUID,
-        error_code: str,
-        delay_seconds: float,
+        lease_seconds: int = 60,
+        now: datetime | None = None,
     ) -> bool:
-        with get_connection() as conn, conn.transaction():
-            row = conn.execute(
-                """
-                UPDATE execution_tasks
-                SET status = %s,
-                    error_code = %s,
-                    available_at = NOW() + make_interval(secs => %s),
-                    lease_owner = NULL,
-                    lease_token = NULL,
-                    lease_expires_at = NULL,
-                    updated_at = NOW()
-                WHERE id = %s
-                  AND status = %s
-                  AND lease_owner = %s
-                  AND lease_token = %s
-                  AND lease_expires_at > NOW()
-                RETURNING id, attempt
-                """,
-                (
-                    _RETRY_PENDING,
-                    error_code,
-                    delay_seconds,
-                    task_id,
-                    _RUNNING,
-                    worker_id,
-                    lease_token,
-                ),
-            ).fetchone()
+        """Renew an active lease only if this worker still owns it and it has not expired."""
+        current_time = now or _utc_now()
+        new_lease_expires_at = current_time + timedelta(seconds=lease_seconds)
 
-            if row is None:
-                return False
-
-            # Close out the current attempt timing. TODO: set the attempt row's
-            # status to the value your execution_attempts status check allows.
-            conn.execute(
-                """
-                UPDATE execution_attempts
-                SET error_code = %s, finished_at = NOW()
-                WHERE task_id = %s AND attempt = %s
-                """,
-                (error_code, task_id, row["attempt"]),
+        stmt = (
+            update(AgentTask)
+            .where(
+                and_(
+                    AgentTask.id == task_id,
+                    AgentTask.status == TaskStatus.RUNNING,
+                    AgentTask.lease_owner == worker_id,
+                    AgentTask.lease_expires_at.is_not(None),
+                    AgentTask.lease_expires_at > current_time,
+                )
             )
-
-            conn.execute(
-                """
-                INSERT INTO execution_events (task_id, event_type, event_data)
-                VALUES (%s, 'task.retry_scheduled', %s)
-                """,
-                (
-                    task_id,
-                    {
-                        "attempt": row["attempt"],
-                        "delay_seconds": delay_seconds,
-                        "error_code": error_code,
-                    },
-                ),
+            .values(
+                lease_expires_at=new_lease_expires_at,
+                updated_at=current_time,
             )
-            return True
+            .returning(AgentTask.id)
+        )
+        renewed_id = (await self._session.execute(stmt)).scalar_one_or_none()
+        return renewed_id is not None
 
-    # ------------------------------------------------------------------ #
-    # Reads
-    # ------------------------------------------------------------------ #
-    def get(self, task_id: UUID, tenant_id: str) -> dict | None:
-        with get_connection() as conn:
-            row = conn.execute(
-                """
-                SELECT *,
-                       (status = 'running' AND lease_expires_at > NOW()) AS is_leased
-                FROM execution_tasks
-                WHERE id = %s AND tenant_id = %s
-                """,
-                (task_id, tenant_id),
-            ).fetchone()
-        return dict(row) if row is not None else None
+    async def complete_task_if_leased(
+        self,
+        *,
+        task_id: UUID,
+        worker_id: str,
+        result_payload: dict[str, object] | None = None,
+        now: datetime | None = None,
+    ) -> bool:
+        """Finalize a task only if worker_id still holds an unexpired lease."""
+        current_time = now or _utc_now()
 
-    def get_events(self, task_id: UUID, limit: int = 100) -> list[dict]:
-        limit = max(1, min(int(limit), 500))
-        with get_connection() as conn:
-            rows = conn.execute(
-                """
-                SELECT event_type, event_data, created_at
-                FROM execution_events
-                WHERE task_id = %s
-                ORDER BY id DESC
-                LIMIT %s
-                """,
-                (task_id, limit),
-            ).fetchall()
-        return [dict(row) for row in rows]
+        stmt = (
+            update(AgentTask)
+            .where(
+                and_(
+                    AgentTask.id == task_id,
+                    AgentTask.status == TaskStatus.RUNNING,
+                    AgentTask.lease_owner == worker_id,
+                    AgentTask.lease_expires_at.is_not(None),
+                    AgentTask.lease_expires_at > current_time,
+                )
+            )
+            .values(
+                status=TaskStatus.COMPLETED,
+                result_payload=result_payload,
+                lease_owner=None,
+                lease_expires_at=None,
+                last_error=None,
+                updated_at=current_time,
+            )
+            .returning(AgentTask.id)
+        )
+        completed_id = (await self._session.execute(stmt)).scalar_one_or_none()
+        return completed_id is not None
 
-    def is_approval_valid(self, task_id: UUID, tenant_id: str, input_hash: str) -> bool:
-        with get_connection() as conn:
-            row = conn.execute(
-                """
-                SELECT 1
-                FROM approval_requests
-                WHERE task_id = %s
-                  AND tenant_id = %s
-                  AND approved_input_hash = %s
-                  AND status = 'approved'
-                  AND expires_at > NOW()
-                """,
-                (task_id, tenant_id, input_hash),
-            ).fetchone()
-        return row is not None
+    async def claim_outbox_batch(
+        self,
+        *,
+        batch_size: int = 20,
+        now: datetime | None = None,
+    ) -> list[OutboxEntry]:
+        """Claim a batch of due outbox entries using SKIP LOCKED."""
+        if batch_size < 1:
+            return []
+
+        current_time = now or _utc_now()
+
+        outbox_filter = and_(
+            OutboxEntry.status.in_([OutboxStatus.PENDING, OutboxStatus.FAILED]),
+            OutboxEntry.available_at <= current_time,
+            OutboxEntry.attempts < OutboxEntry.max_attempts,
+        )
+
+        stmt = (
+            select(OutboxEntry)
+            .where(outbox_filter)
+            .order_by(OutboxEntry.available_at.asc(), OutboxEntry.created_at.asc())
+            .limit(batch_size)
+            .with_for_update(skip_locked=True)
+        )
+        entries = list((await self._session.execute(stmt)).scalars().all())
+        for entry in entries:
+            entry.attempts += 1
+        return entries
