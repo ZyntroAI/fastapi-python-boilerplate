@@ -43,14 +43,14 @@ async def login(request: Request):
         key="oauth_state",
         value=state,
         httponly=True,
-        secure=settings.ENV != "local",
+        secure=settings.ENVIRONMENT != "local",
         samesite="lax",
     )
     response.set_cookie(
         key="code_verifier",
         value=verifier,
         httponly=True,
-        secure=settings.ENV != "local",
+        secure=settings.ENVIRONMENT != "local",
         samesite="lax",
     )
     return response
