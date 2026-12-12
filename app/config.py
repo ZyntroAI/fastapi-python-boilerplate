@@ -1,3 +1,9 @@
+# app/config.py
+# Compatibility re-export. The canonical settings module is app/core/config.py.
+# Kept so existing imports (app/main.py, app/env.py, api/*) keep working.
+from app.core.config import Settings, SettingsDep, get_settings
+
+__all__ = ["Settings", "SettingsDep", "get_settings"]
 from functools import lru_cache
 from typing import Literal
 
