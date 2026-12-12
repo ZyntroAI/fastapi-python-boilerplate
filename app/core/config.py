@@ -102,8 +102,3 @@ def get_settings() -> Settings:
 
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
-
-# app/config.py — compatibility re-export; canonical module is app/core/config.py
-from app.core.config import Settings, SettingsDep, get_settings
-
-__all__ = ["Settings", "SettingsDep", "get_settings"]
