@@ -143,12 +143,14 @@ CachePolicy:
 **Automated Purging on Deploy (GitHub Actions):**
 
 ```yaml
+# Example only
+# Never commit real credentials
 - name: Deploy
   run: npm run deploy
 
 - name: Purge CDN Cache
   run: |
-    curl -X POST "https://api.cloudflare.com/client/v4/zones/${{ secrets.CF_ZONE }}/purge_cache" \
+    curl -X POST "https://api.cloudflare.com/client/v4/zones/${CF_ZONE}/purge_cache" \
       -H "Authorization: Bearer ${{ secrets.CF_TOKEN }}" \
       -H "Content-Type: application/json" \
       --data '{"purge_everything":true}'
@@ -195,8 +197,8 @@ const apiCache = new LRUCache({
   max: 200,
   ttl: 1000 * 30,        // 30 seconds
   fetchMethod: async (key) => {
-    const response = await fetch(`https://api.example.com/${key}`);
-    return response.json();
+const response = await fetch(`https://api.example.com/${key}`);
+return response.json();
   }
 });
 ```
@@ -876,7 +878,7 @@ Cache `__null__` สำหรับ known-missing keys ป้องกัน cac
 
 ## 📥 ดาวน์โหลดเอกสาร
 
-[Cache Documentation Guidelines CDN + Node.js 2026 Edition](sandbox:///mnt/agents/output/cache-documentation-cdn-nodejs-2026.md)
+[Cache Documentation Guidelines CDN + Node.js 2026 Edition](docs/cache-documentation-cdn-nodejs-2026.md)
 
 ---
 
