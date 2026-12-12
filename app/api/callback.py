@@ -1,15 +1,22 @@
 import httpx
 from fastapi import APIRouter, Request, HTTPException
 from fastapi.responses import RedirectResponse
-from app.core.config import settings
+from app.core.config import SettingsDep
 from app.services.token_service import create_jwt_token
 
 router = APIRouter()
 
 
 @router.get("/callback")
-async def auth_callback(request: Request, code: str, state: str | None = None):
+async def auth_callback(
+    request: Request,
+    code: str,
+    settings: SettingsDep,
+    state: str | None = None,
+):
     """Handle OAuth2 callback and exchange code for token"""
+    if not settings.oauth_configured:
+        raise HTTPException(status_code=503, detail="OAuth is not configured")
     # Verify state
     stored_state = request.cookies.get("oauth_state")
     if stored_state and state != stored_state:
@@ -22,7 +29,11 @@ async def auth_callback(request: Request, code: str, state: str | None = None):
     # Exchange code for access token
     token_data = {
         "client_id": settings.OAUTH_CLIENT_ID,
-        "client_secret": settings.OAUTH_CLIENT_SECRET,
+        "client_secret": (
+            settings.OAUTH_CLIENT_SECRET.get_secret_value()
+            if settings.OAUTH_CLIENT_SECRET is not None
+            else None
+        ),
         "code": code,
         "redirect_uri": settings.OAUTH_CALLBACK_URL,
         "grant_type": "authorization_code",
