@@ -1,51 +1,36 @@
 {
-  // ─── CORE: Editor & Files ───
-  "editor.tabSize": 2,
-  "editor.formatOnSave": true,
-  "editor.codeActionsOnSave": {
-    "source.fixAll.eslint": "explicit",
-    "source.organizeImports": "explicit",
-    "source.organizeImports.ruff": "explicit",
-    "chat.experimental.agentsWindowPRComments": true,
-    "chat.experimental.agentsWindowEditorComments": true,
-    "sessions.changes.testFilePatterns": true
+  "tasks": {
+    "tasks": [
+      {
+        "label": "echo",
+        "type": "shell",
+        "command": "echo Hello",
+        "problemMatcher": [],
+        "group": "build"
+      },
+      {
+        "type": "docker-build",
+        "label": "docker-build",
+        "platform": "python",
+        "dockerBuild": {
+          "tag": "fastapipythonboilerplate:latest",
+          "dockerfile": "${workspaceFolder}/Dockerfile",
+          "context": "${workspaceFolder}",
+          "pull": true
+        }
+      },
+      {
+        "type": "docker-run",
+        "label": "docker-run: debug",
+        "dependsOn": ["docker-build"],
+        "python": {
+          "args": ["app:app", "--host", "0.0.0.0", "--port", "8000"],
+          "module": "uvicorn"
+        }
+      }
+    ]
   },
-  "editor.rulers": [88, 100],
-  "editor.bracketPairColorization.enabled": true,
-  "editor.guides.bracketPairs": "active",
-  "files.autoSave": "onFocusChange",
-  "files.trimTrailingWhitespace": true,
-  "files.insertFinalNewline": true,
-  "files.exclude": {
-    "**/vendor": true,
-    "**/node_modules": true,
-    "**/.next": true,
-    "**/.git": true,
-    "**/storage/logs": false,
-    "**/.venv": true,
-    "**/__pycache__": true
-  },
-  "search.exclude": {
-    "**/vendor": true,
-    "**/node_modules": true,
-    "**/.next": true,
-    "**/storage/framework": true
-  },
-{
-  // =========================================================================
-  // 1. SemanticDiff Configuration (ระบบเปรียบเทียบโค้ดเชิงไวยากรณ์)
-  // =========================================================================
-  "semanticdiff.defaultDiffViewer": true,
-  "semanticdiff.closeOriginalTab": false,
-  "semanticdiff.fallbackDiff": true,
-  "semanticdiff.diff.contextLines": 3,
-  "semanticdiff.diff.hideComments": false,
-  "semanticdiff.diff.compareMovedCode": true,
-  "semanticdiff.colorIcon": true,
 
-  // =========================================================================
-  // 2. Basic Editor & Formatting (การตั้งค่าโปรแกรมแก้ไขพื้นฐาน)
-  // =========================================================================
   "editor.tabSize": 2,
   "editor.insertSpaces": true,
   "editor.formatOnSave": true,
@@ -54,14 +39,51 @@
   "editor.fontSize": 13,
   "editor.fontFamily": "Fira Code, Consolas, monospace",
   "editor.fontLigatures": true,
+  "editor.rulers": [88, 100],
+  "editor.bracketPairColorization.enabled": true,
+  "editor.guides.bracketPairs": "active",
+
+  "editor.codeActionsOnSave": {
+    "source.fixAll.eslint": "explicit",
+    "source.organizeImports": "explicit",
+    "source.organizeImports.ruff": "explicit"
+  },
+
   "files.autoSave": "onFocusChange",
   "files.trimTrailingWhitespace": true,
   "files.insertFinalNewline": true,
 
-  // =========================================================================
-  // 3. JavaScript / TypeScript / React / Next.js (Prettier & ESLint)
-  // =========================================================================
+  "files.exclude": {
+    "**/.git": true,
+    "**/vendor": true,
+    "**/node_modules": true,
+    "**/.next": true,
+    "**/.venv": true,
+    "**/__pycache__": true,
+    "**/.pytest_cache": true,
+    "**/.DS_Store": true,
+    "**/storage/logs": false
+  },
+
+  "search.exclude": {
+    "**/.git": true,
+    "**/vendor": true,
+    "**/node_modules": true,
+    "**/.next": true,
+    "**/__pycache__": true,
+    "**/storage/framework": true
+  },
+
+  "semanticdiff.defaultDiffViewer": true,
+  "semanticdiff.closeOriginalTab": false,
+  "semanticdiff.fallbackDiff": true,
+  "semanticdiff.diff.contextLines": 3,
+  "semanticdiff.diff.hideComments": false,
+  "semanticdiff.diff.compareMovedCode": true,
+  "semanticdiff.colorIcon": true,
+
   "editor.defaultFormatter": "esbenp.prettier-vscode",
+
   "[javascript]": {
     "editor.formatOnSave": true,
     "editor.defaultFormatter": "esbenp.prettier-vscode"
@@ -78,10 +100,8 @@
     "editor.formatOnSave": true,
     "editor.defaultFormatter": "esbenp.prettier-vscode"
   },
-  "editor.codeActionsOnSave": {
-    "source.fixAll.eslint": true,
-    "source.organizeImports": true
-  },
+
+  "eslint.run": "onType",
   "eslint.validate": [
     "javascript",
     "javascriptreact",
@@ -89,62 +109,30 @@
     "typescriptreact"
   ],
 
-  // =========================================================================
-  // 4. Python Environment & Linters (Black & Pylint)
-  // =========================================================================
+  "prettier.tabWidth": 2,
+  "prettier.printWidth": 100,
+  "prettier.singleQuote": true,
+
+  "typescript.preferences.importModuleSpecifier": "relative",
+
   "[python]": {
     "editor.formatOnSave": true,
-    "editor.defaultFormatter": "ms-python.black-formatter"
+    "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.rulers": [88],
+    "editor.tabSize": 4
   },
   "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python",
   "python.linting.enabled": true,
   "python.linting.pylintEnabled": true,
-  "python.analysis.typeCheckingMode": "basic",
+  "python.analysis.typeCheckingMode": "strict",
   "python.analysis.autoImportCompletions": true,
 
-  // =========================================================================
-  // 5. Markdown & Knowledge Base (Obsidian / PKMS)
-  // =========================================================================
   "[markdown]": {
     "editor.formatOnSave": true,
     "editor.wordWrap": "on",
     "editor.renderWhitespace": "all"
   },
 
-  // =========================================================================
-  // 6. Git & Source Control
-  // =========================================================================
-  "git.autofetch": true,
-  "git.confirmSync": false,
-  "git.enableSmartCommit": true,
-  "git.mergeEditor": true,
-  "diffEditor.ignoreTrimWhitespace": false,
-
-  // =========================================================================
-  // 7. Theme & UI
-  // =========================================================================
-  "workbench.colorTheme": "One Dark Pro",
-  "workbench.iconTheme": "material-icon-theme",
-
-  // =========================================================================
-  // 8. File & Search Exclusions (การซ่อนไฟล์และโฟลเดอร์บิลด์)
-  // =========================================================================
-  "files.exclude": {
-    "**/.git": true,
-    "**/node_modules": true,
-    "**/.next": true,
-    "**/__pycache__": true,
-    "**/.pytest_cache": true,
-    "**/.DS_Store": true
-  },
-  "search.exclude": {
-    "**/.git": true,
-    "**/node_modules": true,
-    "**/.next": true,
-    "**/__pycache__": true
-  }
-}
-  // ─── PHP / Laravel ───
   "[php]": {
     "editor.defaultFormatter": "bmewburn.vscode-intelephense-client",
     "editor.tabSize": 4,
@@ -157,37 +145,15 @@
   "php.suggest.basic": false,
   "phpcs.standard": "PSR12",
 
-  // ─── Python ───
-  "[python]": {
-    "editor.defaultFormatter": "charliermarsh.ruff",
-    "editor.rulers": [88],
-    "editor.tabSize": 4
-  },
-  "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python",
-  "python.analysis.typeCheckingMode": "strict",
-  "python.analysis.autoImportCompletions": true,
+  "git.autofetch": true,
+  "git.confirmSync": false,
+  "git.enableSmartCommit": true,
+  "git.mergeEditor": true,
+  "diffEditor.ignoreTrimWhitespace": false,
 
-  // ─── JS / TS / Next.js ───
-  "[javascript]": {
-    "editor.defaultFormatter": "esbenp.prettier-vscode"
-  },
-  "[typescript]": {
-    "editor.defaultFormatter": "esbenp.prettier-vscode"
-  },
-  "[javascriptreact]": {
-    "editor.defaultFormatter": "esbenp.prettier-vscode"
-  },
-  "[typescriptreact]": {
-    "editor.defaultFormatter": "esbenp.prettier-vscode"
-  },
-  "eslint.run": "onType",
-  "eslint.validate": ["javascript", "javascriptreact", "typescript", "typescriptreact"],
-  "prettier.tabWidth": 2,
-  "prettier.printWidth": 100,
-  "prettier.singleQuote": true,
-  "typescript.preferences.importModuleSpecifier": "relative",
+  "workbench.colorTheme": "One Dark Pro",
+  "workbench.iconTheme": "material-icon-theme",
 
-  // ─── Docker & Dev Containers ───
   "docker.showInActivityBar": true,
   "docker.groupImages": "ImageName",
   "dev.containers.dockerComposePath": "docker-compose.yml",
@@ -195,36 +161,28 @@
   "chat.agentHost.devContainer.discovery.enabled": true,
   "chat.agentHost.devContainer.credentialForwarding.enabled": true,
   "chat.agentHost.devContainer.containerEngine": true,
-  "chat.agentHost.devContainer.credentialForwarding.enabled": true,
-  "chat.agentHost.devContainer.discovery.enabled": true,
-  "chat.agentHost.devContainer.containerEngine": true
-  
 
-  // ─── Git & AI Tools ───
   "gitlens.defaultDateFormat": "YYYY-MM-DD",
   "gitlens.blame.compact": true,
   "gitlens.codeLens.enabled": true,
   "gitlens.currentLine.enabled": true,
   "gitlens.addAuthors": true,
-  "gitlens.addToGitignore:commitDetails": true,
-  "gitlens.addToGitignore:graphDetails": true,
-  "gitlens.addToGitignore.multi:commitDetails": true,
-  "gitlens.addToGitignore.multi:graphDetails": true,
   "gitlens.agents.allowPermission": true,
-  "gitlens.agents.alwaysAllowPermission": true
-    "*": true,
-    "plaintext": false,
-    "markdown": true
-  },
+  "gitlens.agents.alwaysAllowPermission": true,
+
   "github.copilot.advanced": {
     "length": 80,
     "temperature": 0.2
   },
   "copilot-labs-semantic.enabled": true,
-  "copilot-labs-semantic.indexLanguages": ["python", "typescript", "javascript", "php"],
+  "copilot-labs-semantic.indexLanguages": [
+    "python",
+    "typescript",
+    "javascript",
+    "php"
+  ],
   "copilot-labs-semantic.autoIndex": true,
 
-  // ─── Terminal ───
   "terminal.integrated.defaultProfile.linux": "zsh",
   "terminal.integrated.env.linux": {
     "PYTHONPATH": "${workspaceFolder}/src"
