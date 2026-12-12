@@ -8,7 +8,6 @@ the extensions alongside them in app/.
 
 import hashlib
 import hmac
-import os
 import time
 
 from fastapi import FastAPI
@@ -17,9 +16,9 @@ from pydantic import BaseModel
 
 # Base package imports (paths shown for a layout where app/ is importable):
 from app.middleware.error_handler import register_exception_handlers
-from app.middleware.request_context import RequestContextMiddleware
-from app.middleware.rate_limit import RateLimitMiddleware
 from app.middleware.hook_middleware import HookSignatureMiddleware
+from app.middleware.rate_limit import RateLimitMiddleware
+from app.middleware.request_context import RequestContextMiddleware
 
 
 class Item(BaseModel):
@@ -85,15 +84,15 @@ def _sign(secret: str, timestamp: str, body: bytes) -> str:
     return hmac.new(secret.encode(), payload, hashlib.sha256).hexdigest()
 
 
-def test_hook_rejects_missing_signature() -> None:
-    os.environ["HOOK_SECRET"] = "test-secret"
+def test_hook_rejects_missing_signature(monkeypatch) -> None:
+    monkeypatch.setenv("HOOK_SECRET", "test-secret")
     client = TestClient(build_app())
     response = client.post("/hooks/order.created", json={"id": "o1"})
     assert response.status_code == 403
 
 
-def test_hook_accepts_valid_signature() -> None:
-    os.environ["HOOK_SECRET"] = "test-secret"
+def test_hook_accepts_valid_signature(monkeypatch) -> None:
+    monkeypatch.setenv("HOOK_SECRET", "test-secret")
     client = TestClient(build_app())
     body = b'{"id": "o1"}'
     ts = str(int(time.time()))
@@ -104,3 +103,39 @@ def test_hook_accepts_valid_signature() -> None:
     }
     response = client.post("/hooks/order.created", content=body, headers=headers)
     assert response.status_code == 200
+
+
+def test_hook_rejects_stale_signed_request(monkeypatch) -> None:
+    secret = "test-secret"
+    monkeypatch.setenv("HOOK_SECRET", secret)
+    client = TestClient(build_app())
+    body = b'{"id": "o1"}'
+    ts = str(int(time.time()) - 301)
+    headers = {
+        "X-Hook-Timestamp": ts,
+        "X-Hook-Signature": _sign(secret, ts, body),
+        "Content-Type": "application/json",
+    }
+
+    response = client.post("/hooks/order.created", content=body, headers=headers)
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "stale_timestamp"
+
+
+def test_hook_rejects_malformed_timestamp(monkeypatch) -> None:
+    secret = "test-secret"
+    monkeypatch.setenv("HOOK_SECRET", secret)
+    client = TestClient(build_app())
+    body = b'{"id": "o1"}'
+    ts = "not-a-timestamp"
+    headers = {
+        "X-Hook-Timestamp": ts,
+        "X-Hook-Signature": _sign(secret, ts, body),
+        "Content-Type": "application/json",
+    }
+
+    response = client.post("/hooks/order.created", content=body, headers=headers)
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "invalid_timestamp"
