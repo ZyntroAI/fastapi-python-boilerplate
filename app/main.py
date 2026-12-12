@@ -40,5 +40,5 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title=settings.APP_NAME,
     lifespan=lifespan,
-    docs_url=None if settings.ENV == "prod" else "/docs",
+    docs_url=None if settings.ENVIRONMENT == "production" else "/docs",
 )
