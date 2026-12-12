@@ -5,9 +5,12 @@ alembic==1.13.2
 pydantic==2.9.2
 pydantic-settings==2.6.0
 python-jose[cryptography]==3.4.0
-passlib[bcrypt]==1.24.1
+passlib[bcrypt]==1.7.4
 python-multipart==0.0.22
 psycopg2-binary==2.9.9
+asyncpg==0.29.0
+redis==5.0.8
+anthropic==0.34.2
 python-dotenv==1.0.1
 pytest==8.3.3
 pytest-asyncio==0.24.0

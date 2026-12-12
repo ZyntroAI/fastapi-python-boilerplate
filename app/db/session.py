@@ -28,3 +28,9 @@ async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
     """One session per request. Uncommitted work is rolled back when the context exits."""
     async with request.app.state.db_sessionmaker() as session:
         yield session
+
+
+async def get_db(request: Request) -> AsyncIterator[AsyncSession]:
+    """Backward-compatible alias for get_session."""
+    async for session in get_session(request):
+        yield session
