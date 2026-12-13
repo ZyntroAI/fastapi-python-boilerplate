@@ -197,3 +197,30 @@ __version__ = "1.4.0"
 - Sprint 5 — Observability, evaluation, production hardening
 - Sprint 6 — Horizontal scaling, circuit breakers, multi-provider routing, tenant onboarding
 - Release — Production rollout, SLO/SLA monitoring, continuous evaluation
+# ⚡ FastAPI + React/TypeScript Boilerplate
+
+Production-ready full-stack boilerplate with authentication, PostgreSQL, and Docker support.
+
+## 📦 Tech Stack
+- **Backend:** FastAPI + Python + PostgreSQL + SQLAlchemy
+- **Frontend:** React 18 + TypeScript + Vite
+- **Auth:** JWT Bearer Tokens
+- **Proxy:** Nginx (production)
+- **Containerization:** Docker & Docker Compose
+
+## 🚀 Quick Start
+
+### Option A — Local Development
+```bash
+# Backend
+cd backend
+python -m venv venv
+source venv/bin/activate  # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+
+# Frontend (new terminal)
+cd frontend
+cp .env.development .env
+npm install
+npm run dev
