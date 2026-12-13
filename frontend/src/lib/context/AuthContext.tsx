@@ -1,19 +1,28 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import apiClient from '../services/api';
 
+export type UserRole = 'admin' | 'user' | 'guest';
+
+interface User {
+  id: number;
+  email: string;
+  role: UserRole;
+}
+
 interface AuthContextType {
-  user: any;
+  user: User | null;
   token: string | null;
   login: (email: string, password: string) => Promise<void>;
   logout: () => void;
   loading: boolean;
+  hasPermission: (requiredRole: UserRole) => boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(localStorage.getItem('access_token'));
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -52,8 +61,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(null);
   };
 
+  const rolePriority: Record<UserRole, number> = { admin: 3, user: 2, guest: 1 };
+  const hasPermission = (requiredRole: UserRole): boolean => {
+    if (!user) return false;
+    return rolePriority[user.role] >= rolePriority[requiredRole];
+  };
+
   return (
-    <AuthContext.Provider value={{ user, token, login, logout, loading }}>
+    <AuthContext.Provider value={{ user, token, login, logout, loading, hasPermission }}>
       {children}
     </AuthContext.Provider>
   );
