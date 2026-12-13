@@ -31,6 +31,24 @@ zyntroai-manus-runtime/
 ├── docker/                     # Images and helper entrypoints
 └── pyproject.toml
 ```
+fastapi-python-boilerplate/
+├── frontend/
+│   ├── src/
+│   │   ├── components/           ✨ NEW (ShadCN UI)
+│   │   │   └── ui/
+│   │   ├── lib/
+│   │   │   ├── layout/
+│   │   │   │   └── MainLayout.tsx ✨ UPDATED
+│   │   │   └── utils.ts
+│   │   └── pages/
+│   │       ├── Dashboard.tsx      ✨ UPDATED
+│   │       └── ItemsPage.tsx      ✨ UPDATED
+│   ├── tailwind.config.js         ✨ NEW
+│   ├── postcss.config.js          ✨ NEW
+│   └── components.json
+└── ...
+
+
 
 | Module | Responsibility |
 | --- | --- |
