@@ -1,6 +1,9 @@
 import { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { Button } from '@/components/ui/button';
+import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { Menu } from 'lucide-react';
 
 interface Props {
   children: ReactNode;
@@ -9,44 +12,66 @@ interface Props {
 export default function MainLayout({ children }: Props) {
   const { user, logout } = useAuth();
   const location = useLocation();
-
+  const [mobileOpen, setMobileOpen] = useState(false);
   const navItems = [
     { path: '/dashboard', label: 'Dashboard', icon: '📊' },
     { path: '/dashboard/items', label: 'Items', icon: '📦' },
     { path: '/dashboard/settings', label: 'Settings', icon: '⚙️' },
   ];
-
+  const SidebarContent = () => (
+     <div className="flex flex-col h-full">
+       <div className="text-xl font-bold text-white mb-8">⚡ ZyntroAI</div>
+       <nav className="flex flex-col gap-2">
+         {navItems.map(item => (
+           <Link
+             key={item.path}
+             to={item.path}
+             onClick={() => setMobileOpen(false)}
+             className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
+               location.pathname === item.path
+                 ? 'bg-slate-800 text-white'
+                 : 'text-slate-300 hover:bg-slate-800'
+             }`}
+           >
+             <span>{item.icon}</span>
+             <span>{item.label}</span>
+           </Link>
+         ))}
+       </nav>
+       <div className="mt-auto pt-6 border-t border-slate-800">
+         <div className="text-white mb-4">
+           <strong>{user?.email?.split('@')[0]}</strong>
+           <p className="text-xs text-slate-400">{user?.email}</p>
+         </div>
+         <Button variant="destructive" onClick={logout} className="w-full">
+           🚪 Logout
+         </Button>
+       </div>
+     </div>
+   );
   return (
-    <div style={styles.wrapper}>
-      {/* Sidebar */}
-      <aside style={styles.sidebar}>
-        <div style={styles.logo}>⚡ ZyntroAI</div>
-        <nav style={styles.nav}>
-          {navItems.map(item => (
-            <Link
-              key={item.path}
-              to={item.path}
-              style={{
-                ...styles.navLink,
-                ...(location.pathname === item.path ? styles.navLinkActive : {}),
-              }}
-            >
-              <span>{item.icon}</span>
-              <span>{item.label}</span>
-            </Link>
-          ))}
-        </nav>
-        <div style={styles.sidebarFooter}>
-          <div style={styles.userInfo}>
-            <strong>{user?.email?.split('@')[0]}</strong>
-            <small>{user?.email}</small>
-          </div>
-          <button onClick={logout} style={styles.logoutBtn}>🚪 Logout</button>
-        </div>
-      </aside>
+    <div className="flex min-h-screen bg-slate-100">
+       {/* Desktop Sidebar */}
+       <aside className="hidden lg:block w-64 bg-slate-900 p-6">
+         <SidebarContent />
+       </aside>
+       {/* Mobile Sidebar Trigger */}
+       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+         <SheetTrigger asChild>
+           <Button variant="ghost" className="lg:hidden fixed top-4 left-4 z-50">
+             <Menu />
+           </Button>
+         </SheetTrigger>
+         <SheetContent side="left" className="bg-slate-900 border-0 w-64 p-6">
+           <SidebarContent />
+         </SheetContent>
+       </Sheet>
+               
 
       {/* Main Content */}
-      <main style={styles.content}>{children}</main>
+      <main className="flex-1 p-6 lg:p-8 pt-16 lg:pt-8 overflow-y-auto">
+        {children}
+        </main>
     </div>
   );
 }
