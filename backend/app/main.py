@@ -1,9 +1,16 @@
 from fastapi import FastAPI, Request
 from app.observability import logger, tracer
+from sentry_sdk.integrations.asgi import SentryAsgiMiddleware
 import time
+import sentry_sdk
+
+sentry_sdk.init(
+    dsn="YOUR_SENTRY_DSN",
+    traces_sample_rate=1.0,
+)
 
 app = FastAPI()
-
+app.add_middleware(SentryAsgiMiddleware)
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
     start_time = time.time()
