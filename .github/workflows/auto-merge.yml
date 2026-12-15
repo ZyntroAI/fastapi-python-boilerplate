@@ -1,0 +1,160 @@
+name: Auto Merge
+
+on:
+  pull_request:
+    types:
+      - labeled
+      - unlabeled
+      - synchronize
+      - opened
+      - reopened
+      - ready_for_review
+  pull_request_review:
+    types:
+      - submitted
+  check_suite:
+    types:
+      - completed
+
+permissions:
+  contents: write
+  pull-requests: write
+  checks: read
+
+jobs:
+  auto-merge:
+    if: |
+      github.event_name != 'pull_request' ||
+      contains(github.event.pull_request.labels.*.name, 'automerge')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Evaluate and Auto-Merge Pull Request
+        uses: actions/github-script@v7
+        env:
+          REQUIRED_CHECKS: "Ruff,Pytest,Coverage,Docker Build,Bandit,Trivy,CodeQL"
+        with:
+          script: |
+            const requiredChecks = process.env.REQUIRED_CHECKS
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean);
+
+            async function getPullRequest() {
+              if (context.payload.pull_request) {
+                const { data } = await github.rest.pulls.get({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  pull_number: context.payload.pull_request.number,
+                });
+                return data;
+              }
+
+              if (context.payload.check_suite?.pull_requests?.length) {
+                const prNum = context.payload.check_suite.pull_requests[0].number;
+                const { data } = await github.rest.pulls.get({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  pull_number: prNum,
+                });
+                return data;
+              }
+
+              const { data: prs } = await github.rest.pulls.list({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                state: "open",
+              });
+              return prs.find((pr) =>
+                pr.labels.some((lbl) => lbl.name === "automerge")
+              );
+            }
+
+            const pr = await getPullRequest();
+            if (!pr) {
+              core.info("No relevant open PR found.");
+              return;
+            }
+
+            if (pr.state !== "open" || pr.draft) {
+              core.info(`PR #${pr.number} is closed or in draft mode.`);
+              return;
+            }
+
+            const hasAutomergeLabel = pr.labels.some(
+              (lbl) => lbl.name === "automerge"
+            );
+            if (!hasAutomergeLabel) {
+              core.info(`PR #${pr.number} does not have the 'automerge' label.`);
+              return;
+            }
+
+            if (pr.mergeable === false || pr.mergeable_state === "dirty") {
+              core.info(`PR #${pr.number} has merge conflicts.`);
+              return;
+            }
+
+            const { data: reviews } = await github.rest.pulls.listReviews({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: pr.number,
+            });
+
+            const latestReviewByUser = new Map();
+            for (const review of reviews) {
+              if (review.state === "APPROVED" || review.state === "CHANGES_REQUESTED") {
+                latestReviewByUser.set(review.user.login, review.state);
+              }
+            }
+
+            const approvals = [...latestReviewByUser.values()].filter(
+              (state) => state === "APPROVED"
+            ).length;
+            const hasChangesRequested = [...latestReviewByUser.values()].includes(
+              "CHANGES_REQUESTED"
+            );
+
+            if (hasChangesRequested || approvals < 1) {
+              core.info(
+                `Review requirements not met (approvals: ${approvals}, changes_requested: ${hasChangesRequested}).`
+              );
+              return;
+            }
+
+            const { data: checkRunsData } = await github.rest.checks.listForRef({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              ref: pr.head.sha,
+              per_page: 100,
+            });
+
+            const latestCheckByName = new Map();
+            for (const run of checkRunsData.check_runs) {
+              latestCheckByName.set(run.name, run);
+            }
+
+            const missingOrFailed = [];
+            for (const checkName of requiredChecks) {
+              const run = latestCheckByName.get(checkName);
+              if (!run || run.status !== "completed" || run.conclusion !== "success") {
+                missingOrFailed.push(
+                  `${checkName} (${run ? `${run.status}/${run.conclusion}` : "not found"})`
+                );
+              }
+            }
+
+            if (missingOrFailed.length > 0) {
+              core.info(
+                `Required checks not yet passing: ${missingOrFailed.join(", ")}`
+              );
+              return;
+            }
+
+            await github.rest.pulls.merge({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: pr.number,
+              merge_method: "squash",
+              commit_title: `${pr.title} (#${pr.number})`,
+            });
+
+            core.info(`Successfully auto-merged PR #${pr.number}.`);
