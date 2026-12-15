@@ -1,275 +1,52 @@
-## สรุปทั้งหมดสำหรับ PR: `feature/fastapi-ci-cd`
-
-### เป้าหมาย
-
-เพิ่มระบบ CI/CD แบบครบวงจรให้กับ `ZyntroAI/fastapi-python-boilerplate` เพื่อให้ทุก Pull Request ถูกตรวจสอบอัตโนมัติก่อน Merge [1](https://github.com/ZyntroAI/fastapi-python-boilerplate)[2](https://github.com/ZyntroAI/fastapi-python-boilerplate/tree/main/scripts)
-
----
-
-## Branch
-
-```bash
-git checkout main
-git pull origin main
-
-git checkout -b feature/fastapi-ci-cd
-```
-
----
-
-## ไฟล์ที่เพิ่ม
-
-```text
-.github/
-├── workflows/
-│   ├── pr-automation.yml
-│   ├── auto-merge.yml
-│   ├── auto-label.yml
-│   └── codeql.yml
-│
-├── labeler.yml
-└── PULL_REQUEST_TEMPLATE.md
-
-docs/
-└── CI_CD.md
-```
-
----
-
-## ความสามารถที่ได้
-
-### 1. PR Automation
-
-ทำงานทุกครั้งที่เปิดหรืออัปเดต Pull Request
-
-ตรวจสอบ:
-
-```text
-✓ Ruff
-✓ Pytest
-✓ Coverage
-✓ Docker Build
-✓ Bandit
-✓ Trivy
-```
-
----
-
-### 2. Security Scan
-
-```text
-✓ CodeQL
-✓ Bandit
-✓ Trivy
-```
-
-ช่วยตรวจสอบ
-
-- Vulnerabilities
-- Insecure code
-- Dependency issues
-
----
-
-### 3. Auto Label
-
-กำหนด Label อัตโนมัติ
-
-ตัวอย่าง
-
-```text
-backend
-tests
-docker
-github-actions
-documentation
-security
-```
-
----
-
-### 4. Auto Merge
-
-Merge อัตโนมัติเมื่อ
-
-```text
-✓ CI ผ่าน
-✓ Review ผ่าน
-✓ ไม่มี Conflict
-✓ ติด label automerge
-```
-
----
-
-### 5. Pull Request Template
-
-ทุก PR จะมีมาตรฐานเดียวกัน
-
-หัวข้อหลัก
-
-```text
-Summary
-Changes
-Testing
-Security Review
-Deployment Notes
-Checklist
-Related Issues
-```
-
----
-
-### 6. CI/CD Documentation
-
-ไฟล์
-
-```text
-docs/CI_CD.md
-```
-
-อธิบาย
-
-```text
-Pipeline
-Branch Strategy
-Review Process
-Security Checks
-Troubleshooting
-Best Practices
-```
-
----
-
-## Workflow Flow
-
-```text
-Developer
-    ↓
-Create PR
-    ↓
-Auto Label
-    ↓
-Ruff
-    ↓
-Pytest
-    ↓
-Coverage
-    ↓
-Docker Build
-    ↓
-Bandit
-    ↓
-Trivy
-    ↓
-CodeQL
-    ↓
-PR Summary Comment
-    ↓
-Reviewer Approval
-    ↓
-Auto Merge
-```
-
----
-
-## Commit
-
-```bash
-git add .github
-git add docs/CI_CD.md
-
-git commit -m "feat(ci): implement enterprise CI/CD automation for FastAPI"
-```
-
----
-
-## Push
-
-```bash
-git push -u origin feature/fastapi-ci-cd
-```
-
----
-
-## Create Pull Request
-
-```bash
-gh pr create \
-  --base main \
-  --head feature/fastapi-ci-cd \
-  --title "feat(ci): implement enterprise CI/CD automation for FastAPI" \
-  --body-file .github/PULL_REQUEST_TEMPLATE.md
-```
-
----
-
-## Branch Protection ที่แนะนำ
-
-GitHub Settings → Branch Protection
-
-เปิด:
-
-```text
-✓ Require Pull Request
-
-✓ Require 2 Approvals
-
-✓ Require Conversation Resolution
-
-✓ Require Ruff
-
-✓ Require Pytest
-
-✓ Require Docker Build
-
-✓ Require Trivy
-
-✓ Require CodeQL
-
-✓ Prevent Force Push
-```
-
----
-
-## เอกสารที่ควรอัปเดตเพิ่ม
-
-ใน `README.md`
-
-```markdown
-## CI/CD
-
-See docs/CI_CD.md
-
-### Automated Checks
-
-- Ruff
-- Pytest
-- Coverage
-- Docker Build
-- Trivy
-- CodeQL
-- Auto Merge
-- Auto Label
-```
-
-### ผลลัพธ์สุดท้าย
-
-Repository จะมีระบบ:
-
-```text
-✅ Quality Gate
-
-✅ Security Gate
-
-✅ Automated Review Process
-
-✅ Standard Pull Requests
-
-✅ FastAPI CI/CD Documentation
-
-✅ Merge Protection
-
-✅ Enterprise-ready GitHub Actions
-```
-
-พร้อมสร้าง PR จาก `feature/fastapi-ci-cd` เข้า `main` ได้ทันทีหลัง push branch ขึ้น GitHub.
+## Summary
+<!-- Briefly describe what this PR does and why it is needed. -->
+
+## Related Issues
+<!-- Link related issues using keywords like Fixes #123, Closes #456, or Refs #789. -->
+Fixes #
+
+## Type of Change
+- [ ] `feat`: New feature or enhancement
+- [ ] `fix`: Bug fix
+- [ ] `refactor`: Code restructuring without behavior changes
+- [ ] `perf`: Performance improvement
+- [ ] `docs`: Documentation updates
+- [ ] `test`: Adding or updating tests
+- [ ] `ci`: CI/CD workflows, GitHub Actions, or build configuration
+- [ ] `chore`: Maintenance, dependencies, or tooling updates
+
+## Changes
+<!-- List the key technical changes introduced in this PR. -->
+- 
+
+## Testing & Verification
+<!-- Describe how these changes were tested and verified. -->
+- [ ] Added or updated automated tests (`pytest`)
+- [ ] Verified linting and formatting (`ruff check` / `ruff format --check`)
+- [ ] Verified static type checking (`pyright`)
+- [ ] Verified locally (Docker Compose / local runtime)
+- [ ] Verified platforms (e.g., Linux `amd64`/`arm64`, Windows, Android/Termux):
+
+## Security & Database Review
+- [ ] No hardcoded secrets, API keys, or credentials introduced
+- [ ] Input validation and authentication/authorization checks verified (including Row-Level Security if applicable)
+- [ ] Passed security scanners (`bandit`, `trivy`, `codeql`)
+- [ ] Database migrations (`alembic`) are reversible and backward-compatible (if applicable)
+
+## Migration & Deployment Notes
+<!-- Note any breaking changes, required environment variables, Alembic migrations, or rollout steps. Leave blank or "N/A" if none. -->
+
+## Showcase / Evidence
+<!-- Attach screenshots, terminal logs, API response examples, or benchmark results if applicable. -->
+
+## AI Disclosure
+<!-- Indicate if AI coding tools (e.g., Claude Code, GitHub Copilot, Cursor, Gemini) were used to generate or assist with code in this PR. -->
+- [ ] No AI assistance was used
+- [ ] AI-assisted (reviewed, tested, and verified by the author)
+
+## Checklist
+- [ ] My code follows the repository's style and typing guidelines
+- [ ] I have performed a self-review of my changes
+- [ ] I have updated relevant documentation (`docs/`, `README.md`, docstrings)
+- [ ] All CI quality and security gates pass without warnings
+- [ ] Ready for review (add `automerge` label if eligible after approval)
