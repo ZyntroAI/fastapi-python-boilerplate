@@ -1,0 +1,17 @@
+name: Validate Workflows
+
+on:
+  pull_request:
+  push:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate YAML
+        run: |
+          pip install yamllint
+          yamllint .github/workflows
