@@ -1,0 +1,53 @@
+backend:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "app/**/*.py"
+          - "src/**/*.py"
+          - "alembic/**"
+          - "pyproject.toml"
+          - "requirements*.txt"
+
+tests:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "tests/**/*.py"
+          - "**/test_*.py"
+          - "**/*_test.py"
+          - "pytest.ini"
+          - "conftest.py"
+
+docker:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "Dockerfile*"
+          - "docker-compose*.yml"
+          - ".dockerignore"
+
+github-actions:
+  - changed-files:
+      - any-glob-to-any-file:
+          - ".github/workflows/*.yml"
+          - ".github/workflows/*.yaml"
+          - ".github/labeler.yml"
+          - ".github/PULL_REQUEST_TEMPLATE.md"
+
+documentation:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "docs/**"
+          - "*.md"
+          - "**/*.md"
+
+security:
+  - changed-files:
+      - any-glob-to-any-file:
+          - ".github/workflows/codeql.yml"
+          - "**/*security*"
+          - "**/*auth*"
+          - "**/bandit*"
+          - "**/trivy*"
+
+automerge:
+  - changed-files:
+      - any-glob-to-any-file:
+          - ".github/workflows/auto-merge.yml"
