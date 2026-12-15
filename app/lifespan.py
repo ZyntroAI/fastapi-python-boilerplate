@@ -1,14 +1,17 @@
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+import asyncio
 import logging
-from typing import Any
+from collections.abc import AsyncIterator
+from contextlib import AsyncExitStack, asynccontextmanager
 
 from fastapi import FastAPI
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 
 from app.config import AppSettings, get_settings
+from app.services.claude_client import ClaudeClient
 
 logger = logging.getLogger(__name__)
 
@@ -20,6 +23,23 @@ def _to_async_database_url(database_url: str) -> str:
     if database_url.startswith("postgresql://"):
         return database_url.replace("postgresql://", "postgresql+asyncpg://", 1)
     return database_url
+
+
+def _build_engine(settings: AppSettings) -> AsyncEngine:
+    async_url = _to_async_database_url(settings.database_url)
+    if async_url.startswith("sqlite"):
+        return create_async_engine(async_url, pool_pre_ping=True)
+
+    # Pool sizes are explicit settings. Size them against Postgres max_connections:
+    # total = (db_pool_size + db_max_overflow) * uvicorn_workers * pods
+    return create_async_engine(
+        async_url,
+        pool_size=settings.db_pool_size,
+        max_overflow=settings.db_max_overflow,
+        pool_timeout=settings.db_pool_timeout,
+        pool_recycle=settings.db_pool_recycle,
+        pool_pre_ping=settings.db_pool_pre_ping,
+    )
 
 
 def _setup_telemetry(settings: AppSettings, app: FastAPI) -> None:
@@ -39,51 +59,50 @@ def _setup_telemetry(settings: AppSettings, app: FastAPI) -> None:
 
 @asynccontextmanager
 async def app_lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Validate settings, create async DB engine/sessionmaker, and configure telemetry."""
-    # 1. Validate AppSettings early (enforces ENV=production guards & lease invariants)
+    """Validate settings, create shared resources, and tear them down in reverse order."""
     settings = get_settings()
     logging.basicConfig(level=getattr(logging, settings.log_level))
-    logger.info(
-        "Starting runtime (env=%s, worker_id=%s)",
-        settings.env,
-        settings.worker_id,
-    )
+    logger.info("Starting runtime (env=%s, worker_id=%s)", settings.env, settings.worker_id)
 
-    # 2. Initialize async SQLAlchemy engine and session factory
-    async_url = _to_async_database_url(settings.database_url)
-    engine_kwargs: dict[str, Any] = {"pool_pre_ping": True}
-    if not async_url.startswith("sqlite"):
-        engine_kwargs["pool_size"] = max(5, settings.worker_concurrency)
-        engine_kwargs["max_overflow"] = 10
+    # Each resource registers its cleanup right after creation, so a failure partway
+    # through startup still releases everything created so far. Callbacks run LIFO.
+    async with AsyncExitStack() as stack:
+        _setup_telemetry(settings, app)
 
-    engine: AsyncEngine = create_async_engine(async_url, **engine_kwargs)
-    session_factory: async_sessionmaker[AsyncSession] = async_sessionmaker(
-        bind=engine,
-        expire_on_commit=False,
-    )
+        engine = _build_engine(settings)
+        stack.push_async_callback(engine.dispose)
+        app.state.settings = settings
+        app.state.db_engine = engine
+        app.state.session_factory = async_sessionmaker(bind=engine, expire_on_commit=False)
 
-    # 3. Configure telemetry hooks
-    _setup_telemetry(settings, app)
+        claude = ClaudeClient(api_key=settings.anthropic_api_key)
+        stack.push_async_callback(claude.aclose)
+        app.state.claude = claude
 
-    app.state.settings = settings
-    app.state.db_engine = engine
-    app.state.session_factory = session_factory
-
-    try:
         yield
-    finally:
-        logger.info("Shutting down runtime and disposing database engine")
-        await engine.dispose()
+
+    logger.info("Runtime shut down cleanly")
 
 
 def create_app() -> FastAPI:
-    application = FastAPI(
-        title="ZyntroAI Manus Runtime",
-        lifespan=app_lifespan,
-    )
+    application = FastAPI(title="ZyntroAI Manus Runtime", lifespan=app_lifespan)
 
-    @application.get("/health")
-    async def health() -> dict[str, str]:
-        return {"status": "ok", "env": application.state.settings.env}
+    @application.get("/healthz")
+    @application.get("/health", include_in_schema=False)  # legacy alias; remove after probes move
+    async def liveness() -> dict[str, str]:
+        # Process-only check with no I/O, so frequent probes cost nothing.
+        return {"status": "ok"}
+
+    @application.get("/readyz")
+    async def readiness() -> JSONResponse:
+        # Bounded DB check. A pod whose database is unreachable is removed from the
+        # Service instead of receiving traffic it can't serve.
+        try:
+            async with application.state.db_engine.connect() as conn:
+                await asyncio.wait_for(conn.execute(text("SELECT 1")), timeout=2.0)
+        except Exception:
+            logger.warning("Readiness check failed", exc_info=True)
+            return JSONResponse({"status": "unavailable"}, status_code=503)
+        return JSONResponse({"status": "ready"})
 
     return application
