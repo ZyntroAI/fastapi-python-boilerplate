@@ -178,3 +178,47 @@ def test_extract_text_joins_blocks_without_separator():
         ]
     }
     assert ClaudeClient.extract_text(response) == "def f():\n    return 1"
+@pytest.mark.asyncio
+async def test_stream_client_error_is_not_retried():
+    handler, calls = scripted(httpx.Response(400, json={"error": "bad_request"}))
+    async with client_with(handler) as client:
+        with pytest.raises(ClaudeAPIError) as exc:
+            async for _ in client.stream_text(MESSAGES):
+                pass
+    assert exc.value.status_code == 400
+    assert len(calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_stream_retries_429_before_any_output():
+    handler, calls = scripted(
+        httpx.Response(429, headers={"retry-after": "0"}),
+        httpx.Response(200, content=SSE_OK, headers=SSE_HEADERS),
+    )
+    async with client_with(handler) as client:
+        chunks = [chunk async for chunk in client.stream_text(MESSAGES)]
+    assert "".join(chunks) == "Hello"
+    assert len(calls) == 2
+
+
+@pytest.mark.asyncio
+async def test_stream_malformed_event_raises():
+    body = b"event: content_block_delta\ndata: {not json\n\n"
+    handler, _ = scripted(httpx.Response(200, content=body, headers=SSE_HEADERS))
+    async with client_with(handler) as client:
+        with pytest.raises(ClaudeAPIError, match="malformed"):
+            async for _ in client.stream_text(MESSAGES):
+                pass
+
+
+@pytest.mark.asyncio
+async def test_send_message_non_json_raises():
+    handler, _ = scripted(httpx.Response(200, text="<html>proxy error</html>"))
+    async with client_with(handler) as client:
+        with pytest.raises(ClaudeAPIError, match="non-JSON"):
+            await client.send_message(MESSAGES)
+
+
+def test_rejects_empty_api_key():
+    with pytest.raises(ValueError):
+        ClaudeClient(api_key="   ")
