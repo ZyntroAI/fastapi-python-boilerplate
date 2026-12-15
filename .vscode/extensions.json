@@ -5,7 +5,6 @@
     "esbenp.prettier-vscode",
     "dbaeumer.vscode-eslint",
     "bradlc.vscode-tailwindcss",
-    "charliermarsh.ruff",
     "ms-python.python",
 "ms-python.vscode-pylance",
   "ms-python.black-formatter",
@@ -23,3 +22,19 @@
 }
 
   
+{
+  "recommendations": [
+    "dbaeumer.vscode-eslint",
+    "esbenp.prettier-vscode",
+    "ms-python.python",
+    "ms-python.vscode-pylance",
+    "ms-azuretools.vscode-docker",
+    "redhat.vscode-yaml",
+    "eamodio.gitlens",
+    "github.vscode-github-actions",
+    "usernamehw.errorlens"
+  ],
+  "unwantedRecommendations": [
+    "hookyqr.beautify"
+  ]
+}
