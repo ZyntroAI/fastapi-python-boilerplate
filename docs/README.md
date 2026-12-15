@@ -242,3 +242,18 @@ cd frontend
 cp .env.development .env
 npm install
 npm run dev
+## CI/CD
+
+See [docs/CI_CD.md](docs/CI_CD.md) for full pipeline architecture, branch strategy, review guidelines, and troubleshooting.
+
+### Automated Checks
+
+- **Ruff** — Linting (`ruff check .`) and formatting (`ruff format --check .`)
+- **Pytest** — Automated unit and integration test suite
+- **Coverage** — Test coverage reporting (`pytest --cov`)
+- **Docker Build** — Container image build verification
+- **Bandit** — Python static security analysis
+- **Trivy** — Filesystem and dependency vulnerability scanning (`CRITICAL` and `HIGH` severity)
+- **CodeQL** — Deep semantic code analysis for Python security vulnerabilities
+- **Auto Label** — Automatic PR labeling based on changed file paths
+- **Auto Merge** — Automated squash merge once all required checks pass, reviews are approved, conflicts are resolved, and the `automerge` label is applied
