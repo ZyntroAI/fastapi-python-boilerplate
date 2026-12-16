@@ -27,23 +27,25 @@ async def verify_password(password: str, hashed: str | None) -> bool:
     return ok and hashed is not None
 
 
-def create_access_token(subject: str, settings: Settings) -> str:
+def create_access_token(subject: str, settings: Settings, *, tenant_id: str, roles: list[str]) -> str:
     now = datetime.now(timezone.utc)
     claims: dict[str, Any] = {
         "sub": subject,
         "typ": _ACCESS,
+        "tid": tenant_id,
+        "roles": roles,
         "iat": now,
-        "exp": now + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES),
+        "exp": now + timedelta(minutes=settings.access_token_expire_minutes),
     }
-    return jwt.encode(claims, settings.SECRET_KEY.get_secret_value(), algorithm=settings.JWT_ALGORITHM)
+    return jwt.encode(claims, settings.jwt_secret.get_secret_value(), algorithm=settings.jwt_algorithm)
 
 
 def decode_access_token(token: str, settings: Settings) -> dict[str, Any]:
     claims = jwt.decode(
         token,
-        settings.SECRET_KEY.get_secret_value(),
-        algorithms=[settings.JWT_ALGORITHM],  # pinned: never trust the token's own "alg"
-        options={"require": ["sub", "iat", "exp"]},
+        settings.jwt_secret.get_secret_value(),
+        algorithms=[settings.jwt_algorithm],  # pinned
+        options={"require": ["sub", "iat", "exp", "tid"]},
     )
     if claims.get("typ") != _ACCESS:
         raise jwt.InvalidTokenError("unexpected token type")
