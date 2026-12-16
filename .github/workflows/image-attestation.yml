@@ -1,0 +1,140 @@
+name: Image Attestation
+
+on:
+  workflow_call:
+    inputs:
+      image-ref:
+        description: "Image to attest (name:tag or name@digest). Empty = sha- tag of the calling commit."
+        required: false
+        type: string
+        default: ""
+  workflow_dispatch:
+    inputs:
+      image-ref:
+        description: "Image to attest, e.g. ghcr.io/zyntroai/fastapi-python-boilerplate:v1.4.2"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  DEFAULT_IMAGE_NAME: ghcr.io/zyntroai/fastapi-python-boilerplate
+
+jobs:
+  attest:
+    name: Attest image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write      # push attestations and signatures to GHCR
+      id-token: write      # Sigstore keyless signing via GitHub OIDC
+      attestations: write  # actions/attest-* APIs
+    env:
+      IMAGE_NAME: ${{ vars.IMAGE_NAME || env.DEFAULT_IMAGE_NAME }}
+      INPUT_REF: ${{ inputs.image-ref }}
+    steps:
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Resolve image digest
+        id: ref
+        run: |
+          set -euo pipefail
+          if [ -n "$INPUT_REF" ]; then
+            ref="$INPUT_REF"
+          else
+            ref="$IMAGE_NAME:sha-${GITHUB_SHA:0:7}"
+          fi
+
+          case "$ref" in
+            *@sha256:*) name="${ref%@*}" ;;
+            *:*)        name="${ref%:*}" ;;
+            *) echo "::error::image ref needs a tag or digest: $ref"; exit 1 ;;
+          esac
+
+          digest="$(docker buildx imagetools inspect "$ref" --format '{{json .Manifest}}' | jq -r '.digest')"
+          if ! [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]; then
+            echo "::error::could not resolve a digest for $ref"
+            exit 1
+          fi
+
+          {
+            echo "name=$name"
+            echo "digest=$digest"
+            echo "image=$name@$digest"
+          } >> "$GITHUB_OUTPUT"
+          echo "Resolved $ref -> $name@$digest"
+
+      - name: Generate SBOM (SPDX JSON)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: image
+          image-ref: ${{ steps.ref.outputs.image }}
+          format: spdx-json
+          output: sbom.spdx.json
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ steps.ref.outputs.name }}
+          subject-digest: ${{ steps.ref.outputs.digest }}
+          push-to-registry: true
+
+      - name: Attest SBOM
+        uses: actions/attest-sbom@v2
+        with:
+          subject-name: ${{ steps.ref.outputs.name }}
+          subject-digest: ${{ steps.ref.outputs.digest }}
+          sbom-path: sbom.spdx.json
+          push-to-registry: true
+
+      - name: Install cosign
+        if: vars.ATTEST_COSIGN_SIGN != 'false'
+        uses: sigstore/cosign-installer@v3
+
+      - name: Sign image (keyless)
+        if: vars.ATTEST_COSIGN_SIGN != 'false'
+        env:
+          IMAGE: ${{ steps.ref.outputs.image }}
+        run: cosign sign --yes "$IMAGE"
+
+      - name: Verify attestations
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ${{ steps.ref.outputs.image }}
+        run: |
+          set -euo pipefail
+          gh attestation verify "oci://$IMAGE" --repo "$GITHUB_REPOSITORY"
+
+      - name: Verify cosign signature
+        if: vars.ATTEST_COSIGN_SIGN != 'false'
+        env:
+          IMAGE: ${{ steps.ref.outputs.image }}
+        run: |
+          set -euo pipefail
+          cosign verify "$IMAGE" \
+            --certificate-identity-regexp "^https://github.com/${GITHUB_REPOSITORY}/" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com"
+
+      - name: Job summary
+        if: always()
+        env:
+          IMAGE: ${{ steps.ref.outputs.image }}
+        run: |
+          {
+            echo "### Image attested"
+            echo ""
+            echo "- Image: \`$IMAGE\`"
+            echo "- Build provenance: pushed to registry, verified with gh attestation"
+            echo "- SBOM: SPDX JSON, attested"
+            echo "- Cosign keyless signature: ${{ vars.ATTEST_COSIGN_SIGN != 'false' && 'enabled' || 'disabled' }}"
+          } >> "$GITHUB_STEP_SUMMARY"
