@@ -1,69 +1,54 @@
-from datetime import datetime, timezone
-from typing import Any
-from uuid import UUID, uuid4
+# app/main.py — the only place where the application is assembled
+from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Header, HTTPException, status
-from pydantic import BaseModel, Field
+import asyncio
+import logging
 
+from fastapi import FastAPI, Request, status
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
 
-class TaskSubmitRequest(BaseModel):
-    tool_name: str = Field(..., min_length=1)
-    arguments: dict[str, Any] = Field(default_factory=dict)
-    idempotency_key: str | None = Field(default=None, max_length=255)
-    max_attempts: int = Field(default=5, ge=1, le=20)
+from app.api.v1.api import api_router
+from app.config import get_settings
+from app.core.exceptions import register_exception_handlers
+from app.lifespan import app_lifespan
+from app.middleware.cors import setup_cors
 
-
-class TaskResponse(BaseModel):
-    task_id: UUID
-    status: str
-    idempotency_key: str | None = None
+logger = logging.getLogger(__name__)
 
 
-class ApprovalResponse(BaseModel):
-    approval_id: UUID
-    status: str
-    approved_at: datetime
+def _register_health_routes(app: FastAPI) -> None:
+    @app.get("/healthz", tags=["health"])
+    async def liveness() -> dict[str, str]:
+        return {"status": "ok"}  # process-only, no I/O
+
+    @app.get("/readyz", tags=["health"])
+    async def readiness(request: Request) -> JSONResponse:
+        try:
+            async with asyncio.timeout(2.0):
+                async with request.app.state.db_engine.connect() as conn:
+                    await conn.execute(text("SELECT 1"))
+        except Exception:
+            logger.warning("Readiness check failed", exc_info=True)
+            return JSONResponse({"status": "unavailable"}, status_code=status.HTTP_503_SERVICE_UNAVAILABLE)
+        return JSONResponse({"status": "ready"})
 
 
-class AuthContext(BaseModel):
-    tenant_id: str
-    actor_id: str
-
-
-async def get_auth_context(
-    x_tenant_id: str = Header(..., alias="X-Tenant-Id"),
-    x_actor_id: str = Header(default="system", alias="X-Actor-Id"),
-) -> AuthContext:
-    return AuthContext(tenant_id=x_tenant_id, actor_id=x_actor_id)
-
-
-router = APIRouter(prefix="/v1", dependencies=[Depends(get_auth_context)])
-
-
-@router.post("/tasks", response_model=TaskResponse, status_code=status.HTTP_202_ACCEPTED)
-async def submit_task(
-    payload: TaskSubmitRequest,
-    auth: AuthContext = Depends(get_auth_context),
-) -> TaskResponse:
-    # In app.engine.task_service: check existing (tenant_id, idempotency_key)
-    # and atomically insert task + outbox record in one DB transaction.
-    return TaskResponse(
-        task_id=uuid4(),
-        status="queued",
-        idempotency_key=payload.idempotency_key,
+def create_app() -> FastAPI:
+    settings = get_settings()
+    app = FastAPI(
+        title="ZyntroAI Manus Runtime",
+        version="1.0.0",
+        lifespan=app_lifespan,
+        docs_url=None if settings.is_production else "/docs",
+        redoc_url=None if settings.is_production else "/redoc",
+        openapi_url=None if settings.is_production else "/openapi.json",
     )
+    setup_cors(app, settings)
+    register_exception_handlers(app)
+    _register_health_routes(app)
+    app.include_router(api_router, prefix="/api/v1")
+    return app
 
 
-@router.post("/approvals/{approval_id}/approve", response_model=ApprovalResponse)
-async def approve_request(
-    approval_id: UUID,
-    auth: AuthContext = Depends(get_auth_context),
-) -> ApprovalResponse:
-    # Verify approval belongs to auth.tenant_id and transition waiting task state.
-    if approval_id == UUID(int=0):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Approval not found")
-    return ApprovalResponse(
-        approval_id=approval_id,
-        status="approved",
-        approved_at=datetime.now(timezone.utc),
-    )
+app = create_app()
