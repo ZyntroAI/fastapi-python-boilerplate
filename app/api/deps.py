@@ -5,9 +5,9 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Annotated
 
-import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
+from jose import JWTError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import SettingsDep
@@ -41,7 +41,7 @@ async def get_principal(token: TokenDep, session: SessionDep, settings: Settings
         user_id = int(claims["sub"])
         tenant_id = str(claims["tid"])  # from the signed token only, never from a request header
         roles = frozenset(str(r) for r in claims.get("roles", []))
-    except (jwt.PyJWTError, KeyError, TypeError, ValueError):
+    except (JWTError, KeyError, TypeError, ValueError):
         raise _unauthorized() from None
 
     user = await session.get(User, user_id)
@@ -56,7 +56,9 @@ CurrentPrincipal = Annotated[Principal, Depends(get_principal)]
 def require_roles(*required: str) -> Callable[..., Awaitable[Principal]]:
     async def _check(principal: CurrentPrincipal) -> Principal:
         if not principal.roles.intersection(required):
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions")
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions"
+            )
         return principal
 
     return _check

@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import bcrypt
-import jwt
+from jose import JWTError, jwt
 
 from app.config import Settings
 
@@ -27,7 +27,9 @@ async def verify_password(password: str, hashed: str | None) -> bool:
     return ok and hashed is not None
 
 
-def create_access_token(subject: str, settings: Settings, *, tenant_id: str, roles: list[str]) -> str:
+def create_access_token(
+    subject: str, settings: Settings, *, tenant_id: str, roles: list[str]
+) -> str:
     now = datetime.now(timezone.utc)
     claims: dict[str, Any] = {
         "sub": subject,
@@ -37,7 +39,9 @@ def create_access_token(subject: str, settings: Settings, *, tenant_id: str, rol
         "iat": now,
         "exp": now + timedelta(minutes=settings.access_token_expire_minutes),
     }
-    return jwt.encode(claims, settings.jwt_secret.get_secret_value(), algorithm=settings.jwt_algorithm)
+    return jwt.encode(
+        claims, settings.jwt_secret.get_secret_value(), algorithm=settings.jwt_algorithm
+    )
 
 
 def decode_access_token(token: str, settings: Settings) -> dict[str, Any]:
@@ -45,8 +49,10 @@ def decode_access_token(token: str, settings: Settings) -> dict[str, Any]:
         token,
         settings.jwt_secret.get_secret_value(),
         algorithms=[settings.jwt_algorithm],  # pinned
-        options={"require": ["sub", "iat", "exp", "tid"]},
+        options={"require_sub": True, "require_iat": True, "require_exp": True},
     )
+    if "tid" not in claims:
+        raise JWTError("missing tenant claim")
     if claims.get("typ") != _ACCESS:
-        raise jwt.InvalidTokenError("unexpected token type")
+        raise JWTError("unexpected token type")
     return claims
