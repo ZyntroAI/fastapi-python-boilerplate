@@ -1,0 +1,189 @@
+name: Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to roll back
+        type: choice
+        options: [staging, production]
+        default: staging
+        required: true
+      revision:
+        description: Helm revision to restore (0 = last superseded release)
+        type: number
+        default: 0
+        required: true
+      reason:
+        description: Why the rollback is needed (recorded in the run summary)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: rollback-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    name: Roll back ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ${{ inputs.environment }}   # required reviewers apply here
+    env:
+      ENV_NAME: ${{ inputs.environment }}
+      HELM_RELEASE: ${{ vars.HELM_RELEASE }}
+      K8S_NAMESPACE: ${{ vars.K8S_NAMESPACE }}
+      K8S_DEPLOYMENT: ${{ vars.K8S_DEPLOYMENT }}
+      HEALTH_PATH: ${{ vars.HEALTH_PATH || '/health' }}
+      SMOKE_URL: ${{ vars.SMOKE_URL }}
+      REQUESTED_REVISION: ${{ inputs.revision }}
+
+    steps:
+      - name: Validate configuration
+        run: |
+          set -euo pipefail
+          for name in HELM_RELEASE K8S_NAMESPACE K8S_DEPLOYMENT; do
+            if [ -z "${!name}" ]; then
+              echo "::error::vars.$name is not set for environment '$ENV_NAME'"
+              exit 1
+            fi
+          done
+          if ! [[ "$REQUESTED_REVISION" =~ ^[0-9]+$ ]]; then
+            echo "::error::revision must be a non-negative integer"
+            exit 1
+          fi
+
+      - name: Set up kubectl
+        uses: azure/setup-kubectl@v4
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+
+      - name: Configure kubeconfig
+        env:
+          KUBECONFIG_B64: ${{ secrets.KUBECONFIG_B64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KUBECONFIG_B64" ]; then
+            echo "::error::KUBECONFIG_B64 secret is missing for '$ENV_NAME'"
+            exit 1
+          fi
+          mkdir -p "$HOME/.kube"
+          printf '%s' "$KUBECONFIG_B64" | base64 -d > "$HOME/.kube/config"
+          chmod 600 "$HOME/.kube/config"
+          echo "KUBECONFIG=$HOME/.kube/config" >> "$GITHUB_ENV"
+
+      - name: Show release history
+        run: helm history "$HELM_RELEASE" -n "$K8S_NAMESPACE" --max 10
+
+      - name: Resolve target revision
+        id: resolve
+        run: |
+          set -euo pipefail
+          history=$(helm history "$HELM_RELEASE" -n "$K8S_NAMESPACE" -o json)
+
+          current=$(jq -r '[.[] | select(.status == "deployed")] | last | .revision' <<< "$history")
+          if [ -z "$current" ] || [ "$current" = "null" ]; then
+            echo "::error::No deployed revision found for $HELM_RELEASE"
+            exit 1
+          fi
+
+          if [ "$REQUESTED_REVISION" -eq 0 ]; then
+            target=$(jq -r --argjson cur "$current" \
+              '[.[] | select(.status == "superseded" and .revision < $cur)] | last | .revision // empty' \
+              <<< "$history")
+            if [ -z "$target" ]; then
+              echo "::error::No superseded revision available to roll back to"
+              exit 1
+            fi
+          else
+            target="$REQUESTED_REVISION"
+            if ! jq -e --argjson r "$target" \
+              'any(.[]; .revision == $r and .status != "failed")' <<< "$history" >/dev/null; then
+              echo "::error::Revision $target is not in history or previously failed"
+              exit 1
+            fi
+          fi
+
+          if [ "$target" -eq "$current" ]; then
+            echo "::error::Target revision ($target) is the current revision"
+            exit 1
+          fi
+
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+          echo "target=$target" >> "$GITHUB_OUTPUT"
+          echo "Rolling back $HELM_RELEASE: revision $current -> $target"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify images in target revision still exist
+        env:
+          TARGET: ${{ steps.resolve.outputs.target }}
+        run: |
+          set -euo pipefail
+          images=$(helm get manifest "$HELM_RELEASE" -n "$K8S_NAMESPACE" --revision "$TARGET" \
+            | grep -oE 'image:[[:space:]]*"?[^"[:space:]]+' \
+            | sed -E 's/image:[[:space:]]*"?//' \
+            | sort -u)
+
+          if [ -z "$images" ]; then
+            echo "::warning::No image references found in revision $TARGET"
+            exit 0
+          fi
+
+          while IFS= read -r image; do
+            echo "Checking $image"
+            if ! docker buildx imagetools inspect "$image" >/dev/null 2>&1; then
+              echo "::error::Image $image from revision $TARGET is not available in the registry"
+              exit 1
+            fi
+          done <<< "$images"
+
+      - name: Roll back Helm release
+        env:
+          TARGET: ${{ steps.resolve.outputs.target }}
+        run: |
+          helm rollback "$HELM_RELEASE" "$TARGET" \
+            -n "$K8S_NAMESPACE" \
+            --wait --timeout 5m
+
+      - name: Verify rollout
+        run: |
+          kubectl rollout status deployment/"$K8S_DEPLOYMENT" \
+            -n "$K8S_NAMESPACE" --timeout=5m
+
+      - name: Smoke test
+        if: ${{ vars.SMOKE_URL != '' }}
+        run: |
+          curl --fail --silent --show-error \
+            --retry 5 --retry-delay 5 --max-time 10 \
+            "${SMOKE_URL%/}${HEALTH_PATH}"
+
+      - name: Write run summary
+        if: always()
+        env:
+          FROM_REV: ${{ steps.resolve.outputs.current }}
+          TO_REV: ${{ steps.resolve.outputs.target }}
+          RUN_RESULT: ${{ job.status }}
+          REQUESTED_BY: ${{ github.actor }}
+          REASON: ${{ inputs.reason }}
+        run: |
+          {
+            echo "## Rollback: $ENV_NAME"
+            echo ""
+            echo "| Field | Value |"
+            echo "|---|---|"
+            echo "| Result | $RUN_RESULT |"
+            echo "| Requested by | $REQUESTED_BY |"
+            echo "| Revision | ${FROM_REV:-unknown} -> ${TO_REV:-unknown} |"
+            echo "| Reason | $REASON |"
+          } >> "$GITHUB_STEP_SUMMARY"
