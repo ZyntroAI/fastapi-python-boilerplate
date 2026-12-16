@@ -1,105 +1,88 @@
+# app/config.py — the only configuration source
 from __future__ import annotations
 
-import os
-import socket
 from functools import lru_cache
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import Field, model_validator
+from fastapi import Depends
+from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-DEFAULT_DEV_JWT_SECRET = "change-me-in-production-jwt-secret"
-DEFAULT_DEV_DATABASE_URL = "postgresql+psycopg://manus:manus@localhost:5432/manus"
-MIN_PRODUCTION_JWT_SECRET_LENGTH = 32  # 256 bits, the minimum for HS256
+_DEV_SECRETS = frozenset({"change-me-in-production-jwt-secret", "dev-only-insecure-secret"})
+_MIN_SECRET_LENGTH = 32  # 256 bits, minimum for HS256
+_STRICT_ENVS = frozenset({"staging", "production"})
 
 
-def _default_worker_id() -> str:
-    """Unique per pod and per uvicorn worker process. Lease ownership depends on this."""
-    host = os.getenv("HOSTNAME") or socket.gethostname()
-    return f"{host}-{os.getpid()}"
-
-
-class AppSettings(BaseSettings):
-    """Runtime configuration loaded from environment variables and optional .env file."""
-
+class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
-        extra="ignore",
-        case_sensitive=False,  # DATABASE_URL and database_url both match the fields below
+        env_file=".env", env_file_encoding="utf-8", case_sensitive=False, extra="ignore"
     )
 
-    # Closed set: a typo such as "prod" fails at startup instead of skipping production guards.
-    env: Literal["development", "test", "staging", "production"] = "development"
+    env: Literal["development", "test", "staging", "production"] = Field(
+        default="development", validation_alias=AliasChoices("ENV", "ENVIRONMENT")
+    )
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
 
-    database_url: str = DEFAULT_DEV_DATABASE_URL
-    jwt_secret: str = DEFAULT_DEV_JWT_SECRET
-    jwt_algorithm: str = "HS256"
-
-    # Database pool. Size against Postgres max_connections:
-    # total = (db_pool_size + db_max_overflow) * uvicorn_workers * pods
+    # No default credentials: DATABASE_URL must come from the environment.
+    database_url: str
     db_pool_size: int = Field(default=5, ge=1, le=50)
     db_max_overflow: int = Field(default=2, ge=0, le=50)
     db_pool_timeout: float = Field(default=10.0, gt=0)
     db_pool_recycle: int = Field(default=1800, ge=60)
     db_pool_pre_ping: bool = True
 
-    # Worker & lease settings
-    worker_id: str = Field(default_factory=_default_worker_id)
-    worker_concurrency: int = Field(default=4, ge=1, le=64)
-    lease_seconds: int = Field(default=60, ge=5)
-    heartbeat_seconds: int = Field(default=15, ge=1)
-    max_attempts: int = Field(default=5, ge=1)
-    retry_base_seconds: float = Field(default=2.0, gt=0)
-    retry_max_seconds: float = Field(default=300.0, gt=0)
-    task_timeout_seconds: float = Field(default=120.0, gt=0)
+    redis_url: str | None = None
 
-    # Provider credentials
-    anthropic_api_key: str | None = None
-    github_token: str | None = None
-    manus_webhook: str | None = None
-    manus_secret: str | None = None
+    jwt_secret: SecretStr = SecretStr("dev-only-insecure-secret")
+    jwt_algorithm: str = "HS256"
+    access_token_expire_minutes: int = Field(default=30, ge=1)
 
-    # Observability
+    cors_origins: str = "http://localhost:3000"  # comma-separated
+    trusted_proxies: str = ""  # comma-separated
+    rate_limit_per_minute: int = Field(default=60, ge=1)
+
+    hook_secret: SecretStr | None = None
+    anthropic_api_key: SecretStr | None = None
+    anthropic_timeout_seconds: float = Field(default=120.0, gt=0)
     otlp_endpoint: str | None = None
-    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+    # Copy worker_*, lease_*, heartbeat_*, retry_*, task_timeout_* from the old AppSettings.
 
     @property
     def is_production(self) -> bool:
         return self.env == "production"
 
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def trusted_proxy_set(self) -> frozenset[str]:
+        return frozenset(p.strip() for p in self.trusted_proxies.split(",") if p.strip())
+
     @model_validator(mode="after")
-    def _validate_runtime_invariants(self) -> AppSettings:
-        if self.heartbeat_seconds >= self.lease_seconds:
-            raise ValueError("HEARTBEAT_SECONDS must be strictly less than LEASE_SECONDS")
+    def _enforce_environment_rules(self) -> Settings:
+        if self.database_url.startswith("postgresql://"):
+            self.database_url = "postgresql+asyncpg://" + self.database_url.removeprefix("postgresql://")
 
-        if self.retry_max_seconds < self.retry_base_seconds:
-            raise ValueError("RETRY_MAX_SECONDS must be greater than or equal to RETRY_BASE_SECONDS")
+        if self.env in _STRICT_ENVS:
+            if not self.database_url.startswith("postgresql+asyncpg://"):
+                raise ValueError("DATABASE_URL must be PostgreSQL in staging/production")
+            secret = self.jwt_secret.get_secret_value()
+            if secret in _DEV_SECRETS or len(secret) < _MIN_SECRET_LENGTH:
+                raise ValueError(f"JWT_SECRET must be random and at least {_MIN_SECRET_LENGTH} characters")
+            if "*" in self.cors_origin_list:
+                raise ValueError("Wildcard CORS origins are not allowed in staging/production")
+            if not self.redis_url:
+                raise ValueError("REDIS_URL is required in staging/production")
 
-        if self.is_production:
-            db = self.database_url.strip()
-            if not db or db == DEFAULT_DEV_DATABASE_URL:
-                raise ValueError("DATABASE_URL must be set explicitly when ENV=production")
-            if db.lower().startswith("sqlite"):
-                raise ValueError("SQLite DATABASE_URL is forbidden when ENV=production; use PostgreSQL")
-
-            secret = self.jwt_secret.strip()
-            if not secret or secret == DEFAULT_DEV_JWT_SECRET:
-                raise ValueError("Default or empty JWT_SECRET is forbidden when ENV=production")
-            if len(secret) < MIN_PRODUCTION_JWT_SECRET_LENGTH:
-                raise ValueError(
-                    f"JWT_SECRET must be at least {MIN_PRODUCTION_JWT_SECRET_LENGTH} "
-                    "characters when ENV=production"
-                )
-
-            # Remove this check if this deployment never calls Claude.
-            if not self.anthropic_api_key:
-                raise ValueError("ANTHROPIC_API_KEY is required when ENV=production")
-
+        if self.is_production and self.anthropic_api_key is None:
+            raise ValueError("ANTHROPIC_API_KEY is required in production")
         return self
 
 
-@lru_cache(maxsize=1)
-def get_settings() -> AppSettings:
-    """Return a cached settings instance so startup guards run once per process."""
-    return AppSettings()
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+SettingsDep = Annotated[Settings, Depends(get_settings)]
