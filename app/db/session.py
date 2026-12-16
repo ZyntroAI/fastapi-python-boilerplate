@@ -4,10 +4,15 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 
 from fastapi import Request
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 from sqlalchemy.orm import DeclarativeBase
 
-from app.config import AppSettings
+from app.config import Settings
 
 
 class Base(DeclarativeBase):
@@ -15,7 +20,7 @@ class Base(DeclarativeBase):
 
 
 def _to_async_url(database_url: str) -> str:
-    """Map sync DSNs to asyncpg. Requires asyncpg in requirements.txt; drop this if you use psycopg 3."""
+    """Map sync DSNs to asyncpg."""
     if database_url.startswith("postgresql+psycopg://"):
         return database_url.replace("postgresql+psycopg://", "postgresql+asyncpg://", 1)
     if database_url.startswith("postgresql://"):
@@ -23,7 +28,7 @@ def _to_async_url(database_url: str) -> str:
     return database_url
 
 
-def build_engine(settings: AppSettings) -> AsyncEngine:
+def build_engine(settings: Settings) -> AsyncEngine:
     """The only place the engine is created. Pool sizes come from settings, not literals."""
     url = _to_async_url(settings.database_url)
     if url.startswith("sqlite"):
