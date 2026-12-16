@@ -1,36 +1,37 @@
-from fastapi import APIRouter, HTTPException
-from app.api.dependencies import DbSession, CurrentUser
+# app/api/v1/endpoints/users.py
+from fastapi import APIRouter, HTTPException, status
+
+from app.api.deps import CurrentPrincipal, SessionDep
+from app.models.user import User
 from app.schemas.user import UserResponse, UserUpdate
-from app.services.user_service import get_user_by_id, update_user
+from app.services import user_service
 
 router = APIRouter()
 
 
 @router.get("/me", response_model=UserResponse)
-def read_users_me(current_user: CurrentUser):
-    return current_user
+async def read_me(principal: CurrentPrincipal, session: SessionDep) -> User:
+    user = await user_service.get_user_by_id(session, principal.user_id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    return user
 
 
 @router.get("/{user_id}", response_model=UserResponse)
-def get_user(db: DbSession, user_id: int, current_user: CurrentUser):
-    if current_user.id != user_id:
-        raise HTTPException(status_code=403, detail="Not authorized")
-    user = get_user_by_id(db, user_id)
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
+async def get_user(user_id: int, principal: CurrentPrincipal, session: SessionDep) -> User:
+    if user_id != principal.user_id:  # check ownership before touching the database
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized")
+    user = await user_service.get_user_by_id(session, user_id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
     return user
 
 
 @router.patch("/{user_id}", response_model=UserResponse)
-def update_user_endpoint(
-    db: DbSession,
-    user_id: int,
-    user_in: UserUpdate,
-    current_user: CurrentUser
-):
-    if current_user.id != user_id:
-        raise HTTPException(status_code=403, detail="Not authorized")
-    user = update_user(db, user_id, user_in)
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
-    return user
+async def update_user(user_id: int, data: UserUpdate, principal: CurrentPrincipal, session: SessionDep) -> User:
+    if user_id != principal.user_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized")
+    user = await user_service.get_user_by_id(session, user_id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    return await user_service.update_user(session, user, data)
