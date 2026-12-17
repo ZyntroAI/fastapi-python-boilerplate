@@ -1,40 +1,144 @@
 
-name: Dependency Audit
+name: Dependency Security Audit
 
 on:
   push:
-    branches: [main, develop]
+    branches:
+      - main
+      - develop
+
   pull_request:
-    branches: [main, develop]
+    branches:
+      - main
+      - develop
+
   schedule:
     - cron: "0 2 * * 1"
+
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: dependency-audit-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  audit:
+  dependency-audit:
     name: Python Dependency Audit
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
 
-      - name: Install dependencies
+      - name: Create report directory
+        run: mkdir -p reports
+
+      - name: Upgrade pip
+        run: python -m pip install --upgrade pip
+
+      - name: Install project dependencies
+        shell: bash
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          set -euo pipefail
 
-      - name: Check dependency consistency
-        run: pip check
+          if [ -f requirements.txt ]; then
+            python -m pip install -r requirements.txt
+          fi
 
-      - name: Validate dependency files
-        run: python scripts/validate_dependencies.py
+          if [ -f requirements-dev.txt ]; then
+            python -m pip install -r requirements-dev.txt
+          fi
+
+      - name: Verify dependencies
+        run: python -m pip check
+
+      - name: Install security tools
+        run: |
+          python -m pip install pip-audit cyclonedx-bom
+
+      - name: Generate pip-audit JSON report
+        id: audit
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          audit_args=()
+
+          if [ -f requirements.txt ]; then
+            audit_args+=(-r requirements.txt)
+          fi
+
+          if [ -f requirements-dev.txt ]; then
+            audit_args+=(-r requirements-dev.txt)
+          fi
+
+          if [ "${#audit_args[@]}" -eq 0 ]; then
+            echo "::error::No dependency manifest found."
+            exit 1
+          fi
+
+          pip-audit \
+            "${audit_args[@]}" \
+            --format json \
+            --output reports/pip-audit.json
+
+      - name: Generate CycloneDX SBOM
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [ -f requirements.txt ]; then
+            cyclonedx-py requirements requirements.txt \
+              --output-format JSON \
+              --output-file reports/sbom-production.json
+          fi
+
+          if [ -f requirements-dev.txt ]; then
+            cyclonedx-py requirements requirements-dev.txt \
+              --output-format JSON \
+              --output-file reports/sbom-development.json
+          fi
+
+      - name: Validate JSON reports
+        if: always()
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          reports = Path("reports")
+          files = list(reports.glob("*.json"))
+
+          if not files:
+              raise SystemExit("No security reports were generated.")
+
+          for file in files:
+              with file.open(encoding="utf-8") as stream:
+                  json.load(stream)
+              print(f"VALID: {file}")
+
+          PY
+
+      - name: Upload security reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-security-reports
+          path: reports/
+          if-no-files-found: warn
+          retention-days: 30
