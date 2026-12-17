@@ -1,0 +1,53 @@
+
+name: Workflow Validation
+
+on:
+  push:
+    paths:
+      - ".github/workflows/**"
+  pull_request:
+    paths:
+      - ".github/workflows/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install validators
+        run: pip install pyyaml actionlint-py
+
+      - name: Validate YAML
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import yaml
+
+          files = list(
+              Path(".github/workflows").glob("*.yml")
+          )
+
+          if not files:
+              raise SystemExit("No workflow files found")
+
+          for file in files:
+              with file.open() as stream:
+                  yaml.safe_load(stream)
+              print(f"VALID: {file}")
+
+          print(f"Validated {len(files)} workflows")
+          PY
+
+      - name: Validate GitHub Actions
+        run: actionlint
