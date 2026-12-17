@@ -8,7 +8,7 @@ from app.config import get_settings
 def client_ip(request: Request) -> str:
     """Resolve the client IP. Honors X-Forwarded-For only from trusted proxies, right to left."""
     peer = request.client.host if request.client else "unknown"
-    trusted = get_settings().trusted_proxies
+    trusted = get_settings().trusted_proxy_set
     if peer not in trusted:
         return peer
     hops = [h.strip() for h in request.headers.get("x-forwarded-for", "").split(",") if h.strip()]
