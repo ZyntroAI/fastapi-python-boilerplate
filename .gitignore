@@ -24,8 +24,6 @@ wheels/
 venv/
 env/
 .venv/
-.env
-
 # IDE
 .vscode/
 .idea/
