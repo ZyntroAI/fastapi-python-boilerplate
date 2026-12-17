@@ -1,0 +1,60 @@
+name: Documentation Integrity
+
+on:
+push:
+branches:
+- main
+- develop
+paths:
+- "**/*.md"
+- "scripts/validate_docs.py"
+- "scripts/validate_repository.py"
+- ".github/workflows/docs-integrity.yml"
+
+pull_request:
+branches:
+- main
+- develop
+paths:
+- "**/*.md"
+- "scripts/validate_docs.py"
+- "scripts/validate_repository.py"
+- ".github/workflows/docs-integrity.yml"
+
+workflow_dispatch:
+
+permissions:
+contents: read
+
+concurrency:
+group: docs-integrity-${{ github.workflow }}-${{ github.ref }}
+cancel-in-progress: true
+
+jobs:
+documentation:
+name: Documentation Integrity Checks
+runs-on: ubuntu-latest
+timeout-minutes: 10
+
+steps:
+  - name: Checkout repository
+    uses: actions/checkout@v4
+
+  - name: Setup Python
+    uses: actions/setup-python@v5
+    with:
+      python-version: "3.12"
+
+  - name: Validate documentation links and ADR references
+    run: python scripts/validate_docs.py
+
+  - name: Validate repository structure
+    run: python scripts/validate_repository.py
+
+  - name: Markdown lint
+    uses: DavidAnson/markdownlint-cli2-action@v20
+    with:
+      globs: |
+        **/*.md
+        !node_modules
+        !vendor
