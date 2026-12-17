@@ -1,0 +1,21 @@
+
+title: ZyntroAI
+description: AI Engineering and Development Platform
+
+url: "https://zyntro-media.art"
+baseurl: ""
+
+markdown: kramdown
+theme: minima
+
+plugins:
+  - jekyll-feed
+  - jekyll-seo-tag
+
+exclude:
+  - README.md
+  - node_modules
+  - vendor
+  - .github
+  - Gemfile
+  - Gemfile.lock
