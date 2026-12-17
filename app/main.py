@@ -2,6 +2,11 @@
 from __future__ import annotations
 from datetime import datetime
 from fastapi.security import HTTPBearer
+from fastapi import FastAPI
+
+from app.lifespan import lifespan
+
+app = FastAPI(lifespan=lifespan)
 
 import asyncio
 import logging
