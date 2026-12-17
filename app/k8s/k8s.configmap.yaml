@@ -1,9 +1,15 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: oauth-fastapi-config
-  namespace: oauth-fastapi
+  name: fastapi-boilerplate-config
+  labels:
+    app.kubernetes.io/name: fastapi-boilerplate
+    app.kubernetes.io/part-of: zyntro-runtime
 data:
-  APP_NAME: "oauth-fastapi"
-  ENVIRONMENT: "production"
-  OAUTH_REDIRECT_URI: "https://api.example.com/auth/callback"
+  APP_NAME: "FastAPI Boilerplate"
+  APP_ENV: "production"
+  LOG_LEVEL: "INFO"
+  API_V1_PREFIX: "/api/v1"
+  DB_STATEMENT_TIMEOUT_MS: "10000"
+  INTEGRATION_TIMEOUT_SECONDS: "10.0"
+  SLACK_DEFAULT_CHANNEL: "#alerts"
