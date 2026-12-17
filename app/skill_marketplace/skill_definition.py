@@ -18,3 +18,12 @@ class SkillDefinition:
     dependencies: List[SkillDependency]
     required_tools: List[str]
     evaluation_gate: Dict[str, Any]
+
+@dataclass(frozen=True)
+class TenantSkillActivation:
+activation_id: str
+tenant_id: str
+skill_id: str
+skill_version: str
+status: str  # enabled, disabled, pending_review
+activated_at: str
