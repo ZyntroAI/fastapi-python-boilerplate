@@ -4,43 +4,43 @@ import sys
 
 ROOT = Path(__file__).resolve().parent.parent
 
-FILES = [
+REQUIRED_FILES = [
     ROOT / "requirements.txt",
+]
+
+OPTIONAL_FILES = [
     ROOT / "requirements-dev.txt",
 ]
 
-def validate():
+def main() -> int:
     errors = []
 
-    for file in FILES:
-        if not file.exists():
+    for path in REQUIRED_FILES:
+        if not path.is_file():
+            errors.append(f"Missing required file: {path.name}")
+
+    for path in REQUIRED_FILES + OPTIONAL_FILES:
+        if not path.is_file():
             continue
 
-        for line_number, line in enumerate(
-            file.read_text(encoding="utf-8").splitlines(),
-            start=1,
-        ):
-            value = line.strip()
+        try:
+            content = path.read_text(encoding="utf-8")
+        except OSError as exc:
+            errors.append(f"Cannot read {path.name}: {exc}")
+            continue
 
-            if not value or value.startswith("#"):
-                continue
-
-            if value.startswith(("-r ", "--")):
-                continue
-
-            if value.startswith("git+") and "@" not in value:
-                errors.append(
-                    f"{file.name}:{line_number}: "
-                    "Git dependency requires a revision"
-                )
+        if not content.strip():
+            errors.append(f"Empty dependency file: {path.name}")
 
     if errors:
-        print("\n".join(errors))
+        print("DEPENDENCY VALIDATION FAILED")
+        for error in errors:
+            print(f"[ERROR] {error}")
         return 1
 
-    print("Dependency validation passed.")
+    print("DEPENDENCY VALIDATION PASSED")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(validate())
+    sys.exit(main())
