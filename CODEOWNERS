@@ -1,0 +1,24 @@
+# Global default owner
+* @engineering-lead
+
+# Security‑critical files
+/SECURITY.md @security-team
+/.github/workflows/supply-chain.yml @security-team
+/kyverno/ @security-team
+/docs/SBOM_GUIDE.md @security-team
+/docs/KYVERNO_POLICIES.md @security-team
+
+# Core API & backend
+/src/api/ @backend-team
+/pyproject.toml @backend-team
+
+# CI & platform
+/.github/workflows/ @platform-team
+/docs/CI_RUNBOOK.md @platform-team
+/docs/MATURITY_ASSESSMENT_CHECKLIST.md @platform-team
+
+# FinOps & cost
+/docs/FINOPS_COST_TAGS.md @finops-team
+
+# Architecture decisions
+/docs/ADR/ @architecture-review-board
