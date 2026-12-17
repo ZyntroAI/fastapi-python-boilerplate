@@ -1,13 +1,21 @@
+from datetime import datetime
+from typing import Dict, List, Optional
+
+from pydantic import BaseModel
+
+
 class CanvasCreate(BaseModel):
     title: str
-    description: Optional[str]
+    description: Optional[str] = None
     context: Dict = {}
 
+
 class CanvasUpdate(BaseModel):
-    title: Optional[str]
-    status: Optional[str]
-    context: Optional[Dict]
-    artifacts: Optional[Dict]
+    title: Optional[str] = None
+    status: Optional[str] = None
+    context: Optional[Dict] = None
+    artifacts: Optional[Dict] = None
+
 
 class CanvasResponse(BaseModel):
     id: int
@@ -18,4 +26,5 @@ class CanvasResponse(BaseModel):
     change_log: List[Dict]
     created_at: datetime
     updated_at: datetime
+
     model_config = {"from_attributes": True}

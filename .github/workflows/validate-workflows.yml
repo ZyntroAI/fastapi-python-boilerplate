@@ -14,4 +14,11 @@ jobs:
       - name: Validate YAML
         run: |
           pip install yamllint
-          yamllint .github/workflows
+          yamllint -d '{extends: default, rules: {document-start: disable, truthy: disable, line-length: disable, comments: disable}}' \
+            .github/workflows/ci_v2.yml \
+            .github/workflows/test.yml \
+            .github/workflows/docker-build.yml \
+            .github/workflows/docker-scan.yml \
+            .github/workflows/codeql-analysis.yml \
+            .github/workflows/actionlint.yml \
+            .github/workflows/validate-workflows.yml

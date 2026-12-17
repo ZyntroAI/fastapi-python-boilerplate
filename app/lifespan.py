@@ -1,5 +1,10 @@
+from contextlib import AsyncExitStack, asynccontextmanager
+from typing import AsyncIterator
+
+from fastapi import FastAPI
 from redis.asyncio import Redis
 
+from app.claude_client import ClaudeClient
 from app.config import get_settings
 from app.db.session import build_engine, build_sessionmaker
 

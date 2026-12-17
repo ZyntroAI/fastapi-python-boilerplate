@@ -50,6 +50,9 @@ class Settings(BaseSettings):
     ANTHROPIC_API_KEY: SecretStr | None = None
     ANTHROPIC_DEFAULT_MODEL: str = "claude-sonnet-5-5"
     ANTHROPIC_TIMEOUT_SECONDS: float = 120.0
+    OAUTH_AUTHORIZE_URL: str = "https://example.com/oauth/authorize"
+    OAUTH_CLIENT_ID: str = ""
+    OAUTH_CALLBACK_URL: str = "http://localhost:8000/auth/callback"
 
     @field_validator("ENVIRONMENT", mode="before")
     @classmethod
@@ -100,5 +103,7 @@ class Settings(BaseSettings):
 def get_settings() -> Settings:
     return Settings()
 
+
+settings = get_settings()
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
