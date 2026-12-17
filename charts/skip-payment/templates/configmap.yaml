@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "skipPayment.fullname" . }}-config
+  labels:
+    {{- include "skipPayment.labels" . | nindent 4 }}
+data:
+  APP_NAME: {{ (((.Values.global).appName) | default "FastAPI Boilerplate") | quote }}
+  APP_ENV: {{ (((.Values.global).appEnv) | default "production") | quote }}
+  LOG_LEVEL: {{ (((.Values.global).logLevel) | default "INFO") | quote }}
+  DB_STATEMENT_TIMEOUT_MS: {{ (((.Values.global).dbStatementTimeoutMs) | default "10000") | quote }}
+  INTEGRATION_TIMEOUT_SECONDS: {{ (((.Values.global).integrationTimeoutSeconds) | default "10.0") | quote }}
+  SLACK_DEFAULT_CHANNEL: {{ (((((.Values.global).secrets).slackDefaultChannel)) | default "#alerts") | quote }}
