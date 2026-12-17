@@ -156,6 +156,17 @@ export function getSourceDoc(source) {
  */
 export function detectSource(src) {
   const raw = String(src == null ? "" : src);
+  const hasDomain = (value, domain) => {
+    let candidate = String(value == null ? "" : value).toLowerCase().trim();
+    candidate = candidate.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "");
+    candidate = candidate.split(/[/?#]/, 1)[0];
+    candidate = candidate.replace(/^.*@/, "");
+    candidate = candidate.replace(/:\d+$/, "");
+    candidate = candidate.replace(/^\[|\]$/g, "");
+    candidate = candidate.replace(/^\.+|\.+$/g, "");
+    if (!candidate) return false;
+    return candidate === domain || candidate.endsWith(`.${domain}`);
+  };
   let host = "";
   let path = "";
   try {
@@ -164,10 +175,10 @@ export function detectSource(src) {
     path = parsed.pathname.toLowerCase();
   } catch {
     const lower = raw.toLowerCase();
-    if (lower.includes("dola.ai")) return "Dola";
+    if (hasDomain(raw, "dola.ai")) return "Dola";
     if (lower.includes("hellofig")) return "FIG";
     if (lower.includes("fastapi")) return "FastAPI";
-    if (lower.includes("python.org")) return "Python";
+    if (hasDomain(raw, "python.org")) return "Python";
     if (lower.includes("zyntroai")) return "ZyntroAI";
     return "Generic";
   }
