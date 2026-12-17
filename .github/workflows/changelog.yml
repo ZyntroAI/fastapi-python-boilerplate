@@ -1,0 +1,35 @@
+
+name: Changelog
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Generate changelog
+        run: |
+          PREVIOUS=$(git describe --tags \
+            --abbrev=0 2>/dev/null || true)
+
+          if [ -n "$PREVIOUS" ]; then
+            git log "$PREVIOUS"..HEAD \
+              --pretty=format:"- %s (%h)" \
+              > CHANGELOG-GENERATED.md
+          else
+            git log --pretty=format:"- %s (%h)" \
+              > CHANGELOG-GENERATED.md
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: changelog
+          path: CHANGELOG-GENERATED.md
