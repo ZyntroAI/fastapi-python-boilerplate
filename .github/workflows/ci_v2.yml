@@ -93,6 +93,36 @@ jobs:
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
 
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Validate pyasn1 security version
+        run: |
+          python - <<'PY'
+          from importlib.metadata import version
+
+          installed = version("pyasn1")
+          parts = tuple(map(int, installed.split(".")[:3]))
+
+          print(f"pyasn1 installed: {installed}")
+
+          assert parts >= (0, 6, 5), (
+              f"Vulnerable pyasn1 version: {installed}"
+          )
+
+          print("PASS: CVE-2026-119196 minimum version satisfied")
+          PY
+
+      - name: Validate dependency consistency
+        run: python -m pip check
+
       - name: Build Docker image
         run: |
           docker build \
@@ -100,27 +130,3 @@ jobs:
             -t myapp:${{ github.sha }} \
             -t myapp:latest \
             .
-- name: Install dependencies
-  run: |
-    python -m pip install --upgrade pip
-    python -m pip install -r requirements.txt
-
-- name: Validate pyasn1 security version
-  run: |
-    python - <<'PY'
-    from importlib.metadata import version
-
-    installed = version("pyasn1")
-    parts = tuple(map(int, installed.split(".")[:3]))
-
-    print(f"pyasn1 installed: {installed}")
-
-    assert parts >= (0, 6, 5), (
-        f"Vulnerable pyasn1 version: {installed}"
-    )
-
-    print("PASS: CVE-2026-119196 minimum version satisfied")
-    PY
-
-- name: Validate dependency consistency
-  run: python -m pip check
