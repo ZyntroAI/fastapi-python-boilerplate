@@ -65,7 +65,16 @@ const card = renderToStaticMarkup(
     image: { id: "t", src: "https://dola.ai/x.png", alt: "Dola test", source: "Dola" },
   })
 );
-check("image card links to its source docs", card.includes("https://dola.ai/"));
+const cardHrefs = [...card.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+const linksToDolaDocs = cardHrefs.some((href) => {
+  try {
+    const u = new URL(href);
+    return u.protocol === "https:" && u.hostname === "dola.ai";
+  } catch {
+    return false;
+  }
+});
+check("image card links to its source docs", linksToDolaDocs);
 check("image card names the source doc", card.includes("Dola AI Vision"));
 
 // A card with no known provider must render without a dead link.
