@@ -1,0 +1,66 @@
+name: Preview Environment
+
+on:
+  pull_request:
+    branches: [ main ]
+    types: [ opened, synchronize, reopened, closed ]
+
+env:
+  PREVIEW_NAMESPACE: preview-pr-${{ github.event.pull_request.number }}
+
+jobs:
+  deploy-preview:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    needs: [test, supply-chain-security]
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up kubectl
+        uses: steebchen/kubectl@v2
+
+      - name: Create preview namespace
+        run: |
+          kubectl create namespace ${{ env.PREVIEW_NAMESPACE }} --dry-run=client -o yaml | kubectl apply -f -
+
+      - name: Label preview namespace
+        run: |
+          kubectl label namespace ${{ env.PREVIEW_NAMESPACE }} \
+            cost-center="preview" \
+            environment="preview" \
+            owner-team="pull-request-${{ github.event.pull_request.number }}" \
+            expires-at="$(date -d "+7 days" -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --overwrite
+
+      - name: Deploy preview workload
+        run: |
+          kubectl apply -f preview-deployment.yaml -n ${{ env.PREVIEW_NAMESPACE }}
+
+      - name: Wait for preview deployment to become ready
+        run: |
+          kubectl rollout status deployment/myapp -n ${{ env.PREVIEW_NAMESPACE }} --timeout=300s
+
+      - name: Post preview‑environment URL as PR comment
+        uses: thollander/actions-comment-pull-request@v2
+        with:
+          message: |
+            🚀 **Preview Environment Deployed!**
+            Namespace: `${{ env.PREVIEW_NAMESPACE }}`
+
+  destroy-preview:
+    if: github.event.action == 'closed'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up kubectl
+        uses: steebchen/kubectl@v2
+
+      - name: Destroy preview namespace
+        run: |
+          kubectl delete namespace ${{ env.PREVIEW_NAMESPACE }} --ignore-not-found=true
