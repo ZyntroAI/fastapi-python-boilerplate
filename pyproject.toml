@@ -1,26 +1,23 @@
-[build-system]
-requires = ["setuptools", "wheel"]
-build-backend = "setuptools.build_meta"
-
 [project]
 name = "fastapi-python-boilerplate"
 version = "0.1.0"
-description = "Production-ready FastAPI boilerplate"
-authors = [{ name = "Your Name", email = "you@example.com" }]
-requires-python = ">=3.12"
+requires-python = ">=3.12"  # ปรับให้ตรงกับ .python-version ของโปรเจกต์
 
 [tool.ruff]
 line-length = 100
-select = ["E", "F", "I", "W"]
+target-version = "py312"
+src = ["app", "tests"]
 
-[tool.black]
-line-length = 100
-target-version = ["py312"]
+[tool.ruff.lint]
+# ใช้ extend-select เพื่อต่อยอดจาก default rule set ไม่ให้ทับของเดิม
+extend-select = ["I", "UP", "B"]
+ignore = ["E501"]  # ให้ ruff format จัดการความยาวบรรทัดแทน
 
 [tool.mypy]
-python_version = "3.12"
 strict = true
+python_version = "3.12"
 
 [tool.pytest.ini_options]
+minversion = "8.0"
+addopts = ["-ra", "-q"]
 testpaths = ["tests"]
-asyncio_mode = "auto"
