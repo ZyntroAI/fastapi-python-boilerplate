@@ -1,54 +1,73 @@
-# app/core/exceptions.py
 from __future__ import annotations
 
-import logging
-
-from fastapi import FastAPI, Request
-from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
-
-logger = logging.getLogger(__name__)
+from typing import Any
 
 
 class AppError(Exception):
+    """Base application error mapped cleanly to HTTP responses."""
+
     status_code: int = 500
-    code: str = "internal_error"
+    error_type: str = "about:blank"
+    title: str = "Internal Server Error"
 
-    def __init__(self, message: str) -> None:
-        super().__init__(message)
-        self.message = message
+    def __init__(
+        self,
+        detail: str,
+        *,
+        status_code: int | None = None,
+        error_type: str | None = None,
+        title: str | None = None,
+        code: str | None = None,
+        extra: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(detail)
+        self.detail = detail
+        if status_code is not None:
+            self.status_code = status_code
+        if error_type is not None:
+            self.error_type = error_type
+        if title is not None:
+            self.title = title
+        self.code = code or self.__class__.__name__
+        self.extra = extra or {}
 
 
-class NotFoundError(AppError):
-    status_code, code = 404, "not_found"
+class TenantContextError(AppError):
+    """Raised when tenant context is missing, malformed, or unauthorized."""
+
+    status_code = 400
+    error_type = "https://errors.zyntro.ai/tenant-context"
+    title = "Invalid Tenant Context"
 
 
-class ConflictError(AppError):
-    status_code, code = 409, "conflict"
+class HookExecutionError(AppError):
+    """Raised when a fail-closed hook aborts execution."""
+
+    status_code = 502
+    error_type = "https://errors.zyntro.ai/hook-execution-failed"
+    title = "Hook Execution Failed"
+
+    def __init__(
+        self,
+        detail: str,
+        *,
+        event: str | None = None,
+        hook_name: str | None = None,
+        status_code: int = 502,
+    ) -> None:
+        extra: dict[str, Any] = {}
+        if event:
+            extra["event"] = event
+        if hook_name:
+            extra["hook_name"] = hook_name
+        super().__init__(detail, status_code=status_code, extra=extra)
+        self.event = event
+        self.hook_name = hook_name
 
 
-class ForbiddenError(AppError):
-    status_code, code = 403, "forbidden"
+class ExternalIntegrationError(AppError):
+    """Raised when an external service (Slack, Webhook, etc.) fails."""
 
-
-def _error(status_code: int, code: str, message: str, details: list[dict[str, object]] | None = None) -> JSONResponse:
-    body: dict[str, object] = {"code": code, "message": message}
-    if details is not None:
-        body["details"] = details
-    return JSONResponse(status_code=status_code, content={"error": body})
-
-
-def register_exception_handlers(app: FastAPI) -> None:
-    @app.exception_handler(AppError)
-    async def _handle_app_error(request: Request, exc: AppError) -> JSONResponse:
-        return _error(exc.status_code, exc.code, exc.message)
-
-    @app.exception_handler(RequestValidationError)
-    async def _handle_validation(request: Request, exc: RequestValidationError) -> JSONResponse:
-        details = [{"loc": e["loc"], "msg": e["msg"], "type": e["type"]} for e in exc.errors()]
-        return _error(422, "validation_error", "Invalid request", details)
-
-    @app.exception_handler(Exception)
-    async def _handle_unexpected(request: Request, exc: Exception) -> JSONResponse:
-        logger.exception("Unhandled error on %s %s", request.method, request.url.path)
-        return _error(500, "internal_error", "Internal server error")
+    status_code = 502
+    error_type = "https://errors.zyntro.ai/external-integration"
+    title = "External Integration Error"
