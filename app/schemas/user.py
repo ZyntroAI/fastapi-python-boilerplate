@@ -1,4 +1,3 @@
-# app/schemas/user.py
 from pydantic import BaseModel, EmailStr
 
 class UserCreate(BaseModel):
@@ -6,17 +5,25 @@ class UserCreate(BaseModel):
     username: str
     password: str
 
-# app/api/v1/endpoints/users.py
-from fastapi import APIRouter, Depends, HTTPException
-from app.schemas.user import UserCreate
-from app.services.user_service import create_user
 
-router = APIRouter(prefix="/users", tags=["ผู้ใช้"])
+class UserRead(BaseModel):
+    email: EmailStr
+    username: str
 
-@router.post("/", status_code=201)
-def register_user(user_in: UserCreate):
-    """ลงทะเบียนผู้ใช้ใหม"""
-    try:
-        return create_user(user_in)
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+    model_config = {"from_attributes": True}
+
+
+class UserResponse(UserRead):
+    id: int
+
+
+class UserUpdate(BaseModel):
+    email: EmailStr | None = None
+    username: str | None = None
+    password: str | None = None
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    refresh_token: str | None = None
+    token_type: str = "bearer"
