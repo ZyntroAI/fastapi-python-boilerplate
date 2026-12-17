@@ -1,62 +1,63 @@
-# app/api/deps.py — the only authentication and authorization entry point
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
-from typing import Annotated
+from collections.abc import AsyncIterator
+from uuid import UUID
 
-import jwt
-from fastapi import Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import Header, HTTPException, Request, status
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.config import SettingsDep
-from app.core.security import decode_access_token
-from app.db.session import get_session
-from app.models.user import User
-
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
-TokenDep = Annotated[str, Depends(oauth2_scheme)]
-SessionDep = Annotated[AsyncSession, Depends(get_session)]
+from app.config import Settings
+from app.db.session import _validate_tenant_id, tenant_session
+from app.hooks.registry import HookRegistry
+from app.integrations.slack import SlackIntegration
+from app.integrations.webhook_client import WebhookIntegration
 
 
-@dataclass(frozen=True, slots=True)
-class Principal:
-    user_id: int
-    tenant_id: str
-    roles: frozenset[str]
+def get_app_settings(request: Request) -> Settings:
+    return request.app.state.settings
 
 
-def _unauthorized() -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Could not validate credentials",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
+def get_session_factory(request: Request) -> async_sessionmaker[AsyncSession]:
+    return request.app.state.session_factory
 
 
-async def get_principal(token: TokenDep, session: SessionDep, settings: SettingsDep) -> Principal:
+def get_hook_registry(request: Request) -> HookRegistry:
+    return request.app.state.hook_registry
+
+
+def get_slack_integration(request: Request) -> SlackIntegration | None:
+    return getattr(request.app.state, "slack_integration", None)
+
+
+def get_webhook_integration(request: Request) -> WebhookIntegration | None:
+    return getattr(request.app.state, "webhook_integration", None)
+
+
+def get_current_tenant_id(
+    request: Request,
+    x_tenant_id: str | None = Header(default=None, alias="X-Tenant-Id"),
+) -> UUID:
+    raw_tenant_id = getattr(request.state, "tenant_id", None) or x_tenant_id
     try:
-        claims = decode_access_token(token, settings)
-        user_id = int(claims["sub"])
-        tenant_id = str(claims["tid"])  # from the signed token only, never from a request header
-        roles = frozenset(str(r) for r in claims.get("roles", []))
-    except (jwt.PyJWTError, KeyError, TypeError, ValueError):
-        raise _unauthorized() from None
+        parsed = _validate_tenant_id(raw_tenant_id)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
 
-    user = await session.get(User, user_id)
-    if user is None or not user.is_active:
-        raise _unauthorized()
-    return Principal(user_id=user.id, tenant_id=tenant_id, roles=roles)
+    request.state.tenant_id = str(parsed)
+    return parsed
 
 
-CurrentPrincipal = Annotated[Principal, Depends(get_principal)]
+async def get_request_tenant_db(
+    request: Request,
+    tenant_id: UUID = Header(..., alias="X-Tenant-Id"),
+) -> AsyncIterator[AsyncSession]:
+    validated = _validate_tenant_id(str(tenant_id))
+    request.state.tenant_id = str(validated)
+    settings: Settings = request.app.state.settings
+    session_factory: async_sessionmaker[AsyncSession] = request.app.state.session_factory
 
-
-def require_roles(*required: str) -> Callable[..., Awaitable[Principal]]:
-    async def _check(principal: CurrentPrincipal) -> Principal:
-        if not principal.roles.intersection(required):
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions")
-        return principal
-
-    return _check
+    async with tenant_session(session_factory, validated, settings=settings) as session:
+        yield session
