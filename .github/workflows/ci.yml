@@ -358,3 +358,6 @@ jobs:
           fi
 
           echo "CI Quality Gate passed."
+- name: Generate CycloneDX SBOM with Syft
+  run: |
+    syft ${{ env.IMAGE_REPOSITORY }}:${{ env.IMAGE_TAG }} -o cyclonedx-json > sbom-${{ github.sha }}.json
