@@ -9,4 +9,4 @@
 pytest-cov>=7.1.0
 
 # ---- Additional lint tooling ----
-isort>=9.0.1
+isort>=9.0.2
