@@ -1,14 +1,26 @@
+from __future__ import annotations
+
 import json
-from typing import AsyncGenerator
+from collections.abc import AsyncIterator
+from uuid import UUID
 
+from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
+from sqlalchemy.ext.asyncio import AsyncSession
 
-async def sse_events() -> AsyncGenerator[bytes, None]:
-    for i in range(5):
-        payload = {"event": "tick", "i": i}
-        yield f"data: {json.dumps(payload)}\n\n".encode("utf-8")
-        import asyncio
-        await asyncio.sleep(0.4)
+from app.api.deps import get_request_tenant_db
 
-def sse_response():
-    return StreamingResponse(sse_events(), media_type="text/event-stream")
+router = APIRouter(prefix="/stream", tags=["streaming"])
+
+
+async def _event_stream(tenant_id: str) -> AsyncIterator[str]:
+    payload = {"tenant_id": tenant_id, "status": "ready"}
+    yield f"event: status\ndata: {json.dumps(payload)}\n\n"
+
+
+@router.get("/events")
+async def stream_events(
+    db: AsyncSession = Depends(get_request_tenant_db),
+) -> StreamingResponse:
+    tenant_id = str(db.info.get("tenant_id", ""))
+    return StreamingResponse(_event_stream(tenant_id), media_type="text/event-stream")

@@ -1,0 +1,81 @@
+
+name: Documentation Validation
+
+on:
+push:
+branches:
+- main
+- develop
+paths:
+- "/*.md"
+- ".github/workflows/docs-validation.yml"
+pull_request:
+branches:
+- main
+- develop
+paths:
+- "/*.md"
+- ".github/workflows/docs-validation.yml"
+workflow_dispatch:
+
+permissions:
+contents: read
+
+concurrency:
+group: docs-validation-${{ github.workflow }}-${{ github.ref }}
+cancel-in-progress: true
+
+jobs:
+markdown-lint:
+name: Markdown Lint
+runs-on: ubuntu-latest
+timeout-minutes: 10
+
+steps:
+  - name: Checkout repository
+    uses: actions/checkout@v4
+
+  - name: Setup Node.js
+    uses: actions/setup-node@v4
+    with:
+      node-version: "22"
+
+  - name: Validate Markdown files
+    run: |
+      npx --yes markdownlint-cli2@0.17.2 \
+        "**/*.md" \
+        "#node_modules" \
+        "#vendor"
+
+adr-index-check:
+name: ADR Index Validation
+runs-on: ubuntu-latest
+timeout-minutes: 5
+
+steps:
+  - name: Checkout repository
+    uses: actions/checkout@v4
+
+  - name: Validate ADR directory
+    shell: bash
+    run: |
+      set -euo pipefail
+
+      ADR_DIR="docs/adr"
+
+      if [ ! -d "$ADR_DIR" ]; then
+        echo "::error::Missing directory: $ADR_DIR"
+        exit 1
+      fi
+
+      if [ ! -f "$ADR_DIR/README.md" ]; then
+        echo "::error::Missing ADR README"
+        exit 1
+      fi
+
+      if [ ! -f "$ADR_DIR/ADR_TEMPLATE.md" ]; then
+        echo "::error::Missing ADR template"
+        exit 1
+      fi
+
+      echo "ADR directory structure validated."</text>

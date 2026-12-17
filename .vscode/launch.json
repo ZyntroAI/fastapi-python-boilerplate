@@ -2,25 +2,55 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "FastAPI: Uvicorn (main.py)",
+      "name": "Python: Current File",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${file}",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "Python: FastAPI App",
       "type": "debugpy",
       "request": "launch",
       "module": "uvicorn",
       "args": [
-        "main:app",
+        "app.main:app",
         "--reload",
-        "--host",
-        "127.0.0.1",
         "--port",
         "8000"
       ],
-      "cwd": "${workspaceFolder}",
       "jinja": true,
-      "justMyCode": false,
-      "env": {
-        "PYTHONUNBUFFERED": "1"
-      },
-      "console": "integratedTerminal"
+      "justMyCode": true
+    },
+    {
+      "name": "Next.js: Debug Server",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "npm run dev"
+    },
+    {
+      "name": "Next.js: Debug Client (Chrome)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:3000",
+      "webRoot": "${workspaceFolder}"
+    },
+    {
+      "name": "PHP: Listen for Xdebug",
+      "type": "php",
+      "request": "launch",
+      "port": 9003
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Next.js: Full-Stack (Server + Client)",
+      "configurations": [
+        "Next.js: Debug Server",
+        "Next.js: Debug Client (Chrome)"
+      ],
+      "stopAll": true
     }
   ]
 }

@@ -24,14 +24,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Build Docker image
+            - name: Build Docker image
         run: |
           docker build \
             -t app:${{ github.sha }} \
             .
 
-           - name: Configure kubectl
+      - name: Configure kubectl
         uses: azure/setup-kubectl@v4
+
 
       - name: Deploy Kubernetes
         run: |

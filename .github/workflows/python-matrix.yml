@@ -1,0 +1,113 @@
+name: Python Matrix
+
+on:
+  schedule:
+    - cron: "30 2 * * *"   # nightly, 02:30 UTC
+  pull_request:
+    paths:
+      - ".github/ci/python-matrix.json"
+      - ".github/workflows/python-matrix.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: python-matrix-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  MATRIX_CONFIG: .github/ci/python-matrix.json
+  DATABASE_URL: postgresql+asyncpg://test:test@localhost:5432/test_db
+
+jobs:
+  load-config:
+    name: Load matrix config
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.read.outputs.matrix }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build matrix from config
+        id: read
+        run: |
+          set -euo pipefail
+          test -f "$MATRIX_CONFIG" || { echo "::error::missing $MATRIX_CONFIG"; exit 1; }
+
+          # Versions must be quoted strings: an unquoted 3.10 in JSON becomes 3.1
+          jq -e '(.stable | type == "array" and length > 0)
+                 and all(.stable[]; type == "string")
+                 and all((.experimental // [])[]; type == "string")' "$MATRIX_CONFIG" >/dev/null \
+            || { echo "::error::'stable' must be a non-empty array of quoted version strings"; exit 1; }
+
+          matrix="$(jq -c '
+            [ (.stable[] | {python-version: ., experimental: false}),
+              ((.experimental // [])[] | {python-version: ., experimental: true}) ]
+          ' "$MATRIX_CONFIG")"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "### Python matrix"
+            echo ""
+            echo '```json'
+            echo "$matrix"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  test:
+    name: Python ${{ matrix.python-version }}${{ matrix.experimental && ' (experimental)' || '' }}
+    needs: load-config
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    continue-on-error: ${{ matrix.experimental }}   # experimental failures are advisory
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.load-config.outputs.matrix) }}
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d test_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up uv and Python ${{ matrix.python-version }}
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Install dependencies
+        run: uv sync --locked --all-groups
+
+      - name: Run tests
+        run: uv run pytest --cov=app --cov=services --cov-report=term-missing --junitxml=junit.xml
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pymatrix-py${{ matrix.python-version }}
+          path: junit.xml
+          if-no-files-found: ignore
+          retention-days: 7

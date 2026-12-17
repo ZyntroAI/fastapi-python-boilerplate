@@ -2,6 +2,12 @@ name: Deploy UAT
 
 on:
   workflow_dispatch:
+    inputs:
+      ref:
+        description: "Commit, tag, or branch to deploy"
+        required: true
+        default: main
+        type: string
 
 permissions:
   contents: read
@@ -14,14 +20,20 @@ jobs:
   deploy:
     name: Deploy to UAT
     runs-on: ubuntu-latest
-
+    timeout-minutes: 20
     environment:
       name: uat
+      url: ${{ vars.UAT_URL }}
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Checkout selected ref
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d275971364c9af68 # v4.2.2
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Deploy
+        env:
+          UAT_DEPLOY_TOKEN: ${{ secrets.UAT_DEPLOY_TOKEN }}
         run: |
-          echo "Deploying approved artifact to UAT"
+          # Replace with your Docker/Kubernetes/cloud deployment command.
+          ./scripts/deploy-uat.sh "${{ inputs.ref }}"

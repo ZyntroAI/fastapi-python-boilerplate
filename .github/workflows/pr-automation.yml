@@ -1,0 +1,202 @@
+name: PR Automation
+
+on:
+  pull_request:
+    types:
+      - opened
+      - reopened
+      - synchronize
+      - ready_for_review
+
+permissions:
+  contents: read
+  pull-requests: write
+  checks: read
+
+jobs:
+  Ruff:
+    name: Ruff
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Ruff
+        run: pip install --upgrade pip ruff
+      - name: Run Ruff lint and format checks
+        run: |
+          ruff check .
+          ruff format --check .
+
+  Pytest:
+    name: Pytest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies and test tools
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f pyproject.toml ]; then
+            pip install -e ".[test,dev]" || pip install -e . pytest
+          elif [ -f requirements.txt ]; then
+            pip install -r requirements.txt pytest
+          else
+            pip install pytest
+          fi
+      - name: Run Pytest
+        run: pytest -v
+
+  Coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies and coverage
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f pyproject.toml ]; then
+            pip install -e ".[test,dev]" || pip install -e . pytest pytest-cov
+          elif [ -f requirements.txt ]; then
+            pip install -r requirements.txt pytest pytest-cov
+          else
+            pip install pytest pytest-cov
+          fi
+      - name: Run tests with coverage report
+        run: pytest --cov=. --cov-report=term-missing
+
+  Docker Build:
+    name: Docker Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Build Docker image
+        run: |
+          if [ -f Dockerfile ]; then
+            docker build --tag fastapi-boilerplate:${{ github.sha }} .
+          else
+            echo "No Dockerfile found; skipping build."
+          fi
+
+  Bandit:
+    name: Bandit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Bandit
+        run: pip install --upgrade pip bandit
+      - name: Run Bandit security scan
+        run: bandit -r . -x .venv,venv,tests
+
+  - name: Run Trivy filesystem vulnerability scan
+  uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78 # verified commit, Trivy v0.77.0
+  with:
+    scan-type: fs
+    scan-ref: .
+    format: table
+    exit-code: "1"
+    severity: CRITICAL,HIGH
+
+  Summary Comment:
+    name: Summary Comment
+    needs:
+      - Ruff
+      - Pytest
+      - Coverage
+      - Docker Build
+      - Bandit
+      - Trivy
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post or update PR status summary comment
+        uses: actions/github-script@v7
+        env:
+          RUFF_RESULT: ${{ needs.Ruff.result }}
+          PYTEST_RESULT: ${{ needs.Pytest.result }}
+          COVERAGE_RESULT: ${{ needs.Coverage.result }}
+          DOCKER_RESULT: ${{ needs.Docker Build.result }}
+          BANDIT_RESULT: ${{ needs.Bandit.result }}
+          TRIVY_RESULT: ${{ needs.Trivy.result }}
+        with:
+          script: |
+            const prNumber = context.payload.pull_request?.number;
+            if (!prNumber) return;
+
+            const icon = (res) => {
+              if (res === "success") return "✅";
+              if (res === "skipped") return "⏭️";
+              return "❌";
+            };
+
+            const marker = "<!-- pr-automation-summary -->";
+            const body = [
+              marker,
+              "## PR Automation Summary",
+              "",
+              "| Check | Status |",
+              "| :--- | :--- |",
+              `| Ruff | ${icon(process.env.RUFF_RESULT)} ${process.env.RUFF_RESULT} |`,
+              `| Pytest | ${icon(process.env.PYTEST_RESULT)} ${process.env.PYTEST_RESULT} |`,
+              `| Coverage | ${icon(process.env.COVERAGE_RESULT)} ${process.env.COVERAGE_RESULT} |`,
+              `| Docker Build | ${icon(process.env.DOCKER_RESULT)} ${process.env.DOCKER_RESULT} |`,
+              `| Bandit | ${icon(process.env.BANDIT_RESULT)} ${process.env.BANDIT_RESULT} |`,
+              `| Trivy | ${icon(process.env.TRIVY_RESULT)} ${process.env.TRIVY_RESULT} |`,
+            ].join("\n");
+
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: prNumber,
+            });
+
+            const existing = comments.find((c) => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: prNumber,
+                body,
+              });
+            }
+              Coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    env:
+      COVERAGE_THRESHOLD: "80"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies and coverage
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f pyproject.toml ]; then
+            pip install -e ".[test,dev]" || pip install -e . pytest pytest-cov
+          elif [ -f requirements.txt ]; then
+            pip install -r requirements.txt pytest pytest-cov
+          else
+            pip install pytest pytest-cov
+          fi
+      - name: Run tests with minimum coverage threshold
+        run: pytest --cov=. --cov-report=term-missing --cov-fail-under="${COVERAGE_THRESHOLD}"
+

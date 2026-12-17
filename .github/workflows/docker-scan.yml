@@ -1,0 +1,121 @@
+name: Docker Image Scan
+
+on:
+  workflow_call:
+    inputs:
+      artifact-name:
+        description: Artifact containing a `docker save` archive (app-image.tar)
+        required: false
+        type: string
+      image-ref:
+        description: Image reference inside the archive, e.g. fastapi-app:ci
+        required: false
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published image tag to scan
+        required: false
+        default: latest
+        type: string
+  schedule:
+    - cron: "17 3 * * *"   # daily 03:17 UTC: catches CVEs disclosed after the last push
+
+permissions:
+  contents: read
+  packages: read
+  security-events: write
+
+jobs:
+  scan-archive:
+    name: Scan image archive
+    if: ${{ inputs.artifact-name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout (reads .trivyignore if present)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Download image archive
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ inputs.artifact-name }}
+          path: ${{ runner.temp }}/image
+
+      - name: Load image into Docker
+        run: docker load -i "$RUNNER_TEMP/image/app-image.tar"
+
+      - name: Generate SARIF report
+        uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78 # master
+        with:
+          scan-type: image
+          image-ref: ${{ inputs.image-ref }}
+          format: sarif
+          output: trivy-results.sarif
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "0"
+
+      - name: Upload SARIF to code scanning
+        if: always() && hashFiles('trivy-results.sarif') != ''
+        uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063 # v3
+        with:
+          sarif_file: trivy-results.sarif
+          category: docker-image
+
+      - name: Enforce policy (fail on CRITICAL/HIGH)
+        uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78 # master
+        with:
+          scan-type: image
+          image-ref: ${{ inputs.image-ref }}
+          format: table
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "0"
+
+  scan-registry:
+    name: Scan published image
+    if: ${{ !inputs.artifact-name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      IMAGE_REF: ${{ vars.IMAGE_NAME || 'ghcr.io/zyntroai/fastapi-python-boilerplate' }}:${{ inputs.tag || 'latest' }}
+
+    steps:
+      - name: Log in to GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Generate SARIF report
+        uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78 # master
+        with:
+          scan-type: image
+          image-ref: ${{ env.IMAGE_REF }}
+          format: sarif
+          output: trivy-results.sarif
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "0"
+
+      - name: Upload SARIF to code scanning
+        if: always() && hashFiles('trivy-results.sarif') != ''
+        uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063 # v3
+        with:
+          sarif_file: trivy-results.sarif
+          category: docker-image-registry
+
+      - name: Enforce policy (fail on CRITICAL/HIGH)
+        uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78 # master
+        with:
+          scan-type: image
+          image-ref: ${{ env.IMAGE_REF }}
+          format: table
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "0"

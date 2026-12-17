@@ -1,0 +1,34 @@
+
+{
+  "workspace": {
+    "name": "ZyntroAI Workspace",
+    "version": "1.0.0",
+    "profile": "fullstack"
+  },
+  "runtime": {
+    "node": true,
+    "python": true,
+    "docker": true,
+    "git": true
+  },
+  "extensions": [
+    "dbaeumer.vscode-eslint",
+    "esbenp.prettier-vscode",
+    "ms-python.python",
+    "ms-python.vscode-pylance",
+    "ms-azuretools.vscode-docker",
+    "eamodio.gitlens",
+    "redhat.vscode-yaml"
+  ],
+  "checks": {
+    "validate_json": true,
+    "validate_yaml": true,
+    "check_dependencies": true,
+    "check_required_tools": true
+  },
+  "automation": {
+    "install_extensions": false,
+    "create_logs": true,
+    "backup_existing": true
+  }
+}

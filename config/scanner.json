@@ -1,0 +1,52 @@
+
+{
+  "exclude_dirs": [
+    ".git",
+    ".venv",
+    "venv",
+    "__pycache__",
+    "node_modules",
+    ".next",
+    "dist",
+    "build",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    "coverage"
+  ],
+  "exclude_files": [
+    ".DS_Store",
+    "Thumbs.db"
+  ],
+  "exclude_patterns": [
+    "*.pyc",
+    "*.pyo",
+    "*.min.js",
+    "*.map"
+  ],
+  "required_docs": [
+    "README.md",
+    "CONTRIBUTING.md",
+    "CHANGELOG.md",
+    "SECURITY.md"
+  ],
+  "markers": [
+    "TODO",
+    "FIXME",
+    "HACK",
+    "XXX"
+  ],
+  "manifest_files": [
+    "pyproject.toml",
+    "requirements.txt",
+    "requirements-dev.txt",
+    "Pipfile",
+    "package.json",
+    "Cargo.toml",
+    "go.mod",
+    "Gemfile",
+    "composer.json"
+  ],
+  "workflow_dir": ".github/workflows",
+  "max_file_size_mb": 10
+}

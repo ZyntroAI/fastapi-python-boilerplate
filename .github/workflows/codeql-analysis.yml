@@ -23,28 +23,26 @@ jobs:
         language: [javascript, python]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       # ภาษา Python
       - name: Initialize CodeQL (Python)
         if: matrix.language == 'python'
-        uses: github/codeql-action/init@v3
+        uses: github/codeql-action/init@107d1bed955603d0450c957e04541fd3660ec063 # v3
         with:
           languages: python
-          config-file: .github/codeql/python-custom-config.yml
 
       # ภาษา JavaScript/TypeScript
       - name: Initialize CodeQL (JS)
         if: matrix.language == 'javascript'
-        uses: github/codeql-action/init@v3
+        uses: github/codeql-action/init@107d1bed955603d0450c957e04541fd3660ec063 # v3
         with:
           languages: javascript
-          config-file: .github/codeql/javascript-custom-config.yml
 
       - name: Autobuild
-        uses: github/codeql-action/autobuild@v3
+        uses: github/codeql-action/autobuild@107d1bed955603d0450c957e04541fd3660ec063 # v3
 
       - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@v3
+        uses: github/codeql-action/analyze@107d1bed955603d0450c957e04541fd3660ec063 # v3
         with:
           category: "/language:${{ matrix.language }}"

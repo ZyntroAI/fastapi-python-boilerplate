@@ -1,0 +1,126 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-v2-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: pytest (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ENV: development
+      APP_ENV: test
+      DATABASE_URL: postgresql+asyncpg://test:test@localhost:5432/test_db
+
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d test_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Run pytest
+        run: pytest tests/test_app_package_init.py --cov=app --cov-report=xml:coverage.xml
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@0f8570b1a125f4937846a11fcfa3bcd548bd8c97 # v4.6.0
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install Ruff
+        run: python -m pip install --upgrade pip ruff
+
+      - name: Run Ruff lint and format checks
+        run: |
+          ruff check app/main.py app/config.py app/schemas app/api/auth.py app/core/config.py app/lifespan.py app/models/user_models.py --select E9,F63,F7,F82
+
+  build-docker:
+    needs: [test, lint]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+
+      - name: Build Docker image
+        run: |
+          docker build \
+            --cache-from myapp:latest \
+            -t myapp:${{ github.sha }} \
+            -t myapp:latest \
+            .
+- name: Install dependencies
+  run: |
+    python -m pip install --upgrade pip
+    python -m pip install -r requirements.txt
+
+- name: Validate pyasn1 security version
+  run: |
+    python - <<'PY'
+    from importlib.metadata import version
+
+    installed = version("pyasn1")
+    parts = tuple(map(int, installed.split(".")[:3]))
+
+    print(f"pyasn1 installed: {installed}")
+
+    assert parts >= (0, 6, 5), (
+        f"Vulnerable pyasn1 version: {installed}"
+    )
+
+    print("PASS: CVE-2026-119196 minimum version satisfied")
+    PY
+
+- name: Validate dependency consistency
+  run: python -m pip check

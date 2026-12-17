@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Master Development Guide - Termux / DevSecOps / Full Stack / Monitoring</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#6366f1',
+                        secondary: '#8b5cf6',
+                        darkBg: '#0f172a',
+                        cardBg: '#1e293b',
+                        borderColor: '#334155'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'Consolas', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        html {
+            scroll-behavior: smooth;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-gray-200">
+    <!-- Header -->
+    <header class="sticky top-0 z-50 bg-slate-900/90 backdrop-blur border-b border-slate-700">
+        <div class="container mx-auto px-4 py-4">
+            <h1 class="text-xl md:text-2xl font-bold text-indigo-400">
+                <i class="fa-solid fa-book-open mr-2"></i>Master Development Guide
+            </h1>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-4 py-8">
+        <!-- Introduction -->
+        <section class="mb-12">
+            <h2 class="text-2xl font-bold mb-4 text-white">👋 ยินดีต้อนรับสู่คู่มือฉบับสมบูรณ์</h2>
+            <p class="text-gray-400">คู่มือรวมทุกอย่าง ตั้งแต่ Termux, Shell Script, FastAPI, CORS, CSRF, DevSecOps SBOM, CI/CD, Go Bazel, Zed Editor, TypeScript React, Sprint Planning, Docker, PostgreSQL Alembic, API Docs, Backup Disaster Recovery, Nginx SSL, Git Release Workflow, Secret Management และ Monitoring Stack Prometheus + Grafana !</p>
+        </section>
+
+        <!-- Extended Guides -->
+        <section id="extended-guides" class="scroll-mt-20 mb-12">
+            <div class="flex items-center space-x-3 mb-6">
+                <span class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-purple-500 text-white flex items-center justify-center font-bold">
+                    <i class="fa-solid fa-lightbulb text-lg"></i>
+                </span>
+                <div>
+                    <h2 class="text-2xl font-bold text-white">📚 Improvements • New Knowledge • Extended Guides</h2>
+                    <p class="text-xs text-gray-400">ส่วนเสริมความรู้ใหม่ เทคนิคปรับปรุงเวิร์กโฟลว์ และคู่มือขั้นสูงสำหรับโปรเจกต์ของคุณ</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- DevSecOps Guide -->
+                <div class="bg-slate-800 border border-slate-700 rounded-xl p-5">
+                    <h3 class="text-base font-bold text-white mb-2 flex items-center gap-2">
+                        <i class="fa-solid fa-shield-virus text-green-400"></i> DevSecOps Quick Guide
+                    </h3>
+                    <p class="text-xs text-gray-400 mb-3">ผสานความปลอดภัยเข้าไปใน CI/CD, สร้าง SBOM, สแกนช่องโหว่ และปฏิบัติ Zero‑Trust บนโปรเจกต์ของคุณ</p>
+                    <div class="bg-gray-950 p-3 rounded-lg border border-gray-800 font-mono text-xs text-gray-300 relative">
+                        <button onclick="copyText('# ติดตั้งเครื่องมือพื้นฐานสำหรับ DevSecOps\npip install safety bandit semgrep\n\n# สแกนช่องโหว่ใน requirements.txt\nsafety check\n\n# สแกนโค้ด Python แบบ Static Analysis\nbandit -r ./src\n\n# สร้าง SBOM (Software Bill of Materials)\n# ตัวอย่าง: cyclonedx‑pip\npip install cyclonedx‑pip\ncyclonedx‑pip --output sbom.json\n')" class="absolute top-2 right-2 text-gray-400 hover:text-green-400 bg-gray-800 p-1.5 rounded transition z-10">
+                            <i class="fa-regular fa-copy"></i>
+                        </button>
+<pre class="text-xs leading-relaxed"># ติดตั้งเครื่องมือพื้นฐานสำหรับ DevSecOps
+pip install safety bandit semgrep
+
+# สแกนช่องโหว่ใน requirements.txt
+safety check
+
+# สแกนโค้ด Python แบบ Static Analysis
+bandit -r ./src
+
+# สร้าง SBOM (Software Bill of Materials)
+# ตัวอย่าง: cyclonedx‑pip
+pip install cyclonedx‑pip
+cyclonedx‑pip --output sbom.json
+</pre>
+                    </div>
+                    <div class="mt-3 p-3 bg-green-950/30 border border-green-800/50 rounded-lg">
+                        <p class="text-xs text-green-300"><strong>💡 New Knowledge:</strong> SBOM ช่วยให้คุณรู้รายการทุก Dependency ที่ใช้ในโปรเจกต์ เพื่อติดตาม CVE และจัดการช่องโหว่ได้เร็วขึ้น!</p>
+                    </div>
+                </div>
+
+                <!-- Multi‑LLM Workflow Guide -->
+                <div class="bg-slate-800 border border-slate-700 rounded-xl p-5">
+                    <h3 class="text-base font-bold text-white mb-2 flex items-center gap-2">
+                        <i class="fa-solid fa-brain text-yellow-400"></i> Multi‑LLM Workflow Guide
+                    </h3>
+                    <p class="text-xs text-gray-400 mb-3">เวิร์กโฟลว์เปรียบเทียบผลลัพธ์จากหลายๆ LLM เพื่อเพิ่มคุณภาพงาน เขียนโค้ด, เขียนเอกสาร และตรวจสอบความถูกต้อง</p>
+                    <div class="bg-gray-950 p-3 rounded-lg border border-gray-800 font-mono text-xs text-gray-300 relative">
+                        <button onclick="copyText('# Multi‑LLM Prompt Template\nPROMPT_TEMPLATE=\"\"\"\nทำงานตามขั้นตอนนี้:\n1. วิเคราะห์ปัญหา\n2. เขียนโซลูชันเบื้องต้น\n3. ตรวจสอบข้อผิดพลาด\n4. เปรียบเทียบข้อดีข้อเสีย\n5. ส่งผลลัพธ์สุดท้ายที่พร้อมนำไปใช้งาน\n\nคำถาม: {{USER_QUESTION}}\n\"\"\"\n\n# บันทึกผลลัพธ์แต่ละโมเดลแยกไฟล์เพื่อเปรียบเทียบ\n# model_claude.md , model_gpt.md , model_local_llm.md\n')" class="absolute top-2 right-2 text-gray-400 hover:text-yellow-400 bg-gray-800 p-1.5 rounded transition z-10">
+                            <i class="fa-regular fa-copy"></i>
+                        </button>
+<pre class="text-xs leading-relaxed"># Multi‑LLM Prompt Template
+PROMPT_TEMPLATE="""
+ทำงานตามขั้นตอนนี้:
+1. วิเคราะห์ปัญหา
+2. เขียนโซลูชันเบื้องต้น
+3. ตรวจสอบข้อผิดพลาด
+4. เปรียบเทียบข้อดีข้อเสีย
+5. ส่งผลลัพธ์สุดท้ายที่พร้อมนำไปใช้งาน
+
+คำถาม: {{USER_QUESTION}}
+"""
+
+# บันทึกผลลัพธ์แต่ละโมเดลแยกไฟล์เพื่อเปรียบเทียบ
+# model_claude.md , model_gpt.md , model_local_llm.md
+</pre>
+                    </div>
+                    <div class="mt-3 p-3 bg-yellow-950/30 border border-yellow-800/50 rounded-lg">
+                        <p class="text-xs text-yellow-300"><strong>💡 New Knowledge:</strong> การใช้หลาย LLM ไม่ใช่แค่ถามซ้ำๆ แต่คือการใช้จุดแข็งแต่ละโมเดล แล้วนำผลมาตรวจสอบกันอีกครั้ง!</p>
+                    </div>
+                </div>
+
+                <!-- FastAPI Production Improvements -->
+                <div class="bg-slate-800 border border-slate-700 rounded-xl p-5">
+                    <h3 class="text-base font-bold text-white mb-2 flex items-center gap-2">
+                        <i class="fa-solid fa-rocket text-blue-400"></i> FastAPI Production Improvements
+                    </h3>
+                    <p class="text-xs text-gray-400 mb-3">ปรับปรุงโค้ดสำหรับสภาพแวดล้อมจริง: Logging, Health Check, Environment Variables และ Error Handling</p>
+                    <div class="bg-gray-950 p-3 rounded-lg border border-gray-800 font-mono text-xs text-gray-300 relative">
+                        <button onclick="copyText('import os\nimport logging\nfrom fastapi import FastAPI\n\nlogging.basicConfig(level=logging.INFO)\nlogger = logging.getLogger(__name__)\n\napp = FastAPI()\n\n@app.get(\"/health\")\ndef health_check():\n    logger.info(\"Health check passed\")\n    return {\"status\": \"ok\", \"environment\": os.getenv(\"ENVIRONMENT\", \"development\")}\n\n@app.get(\"/api/demo\")\ndef demo_endpoint():\n    try:\n        return {\"message\": \"Production ready improvement!\"}\n    except Exception as e:\n        logger.error(f\"Error occurred: {str(e)}\")\n        return {\"error\": \"Internal server error\"}\n')" class="absolute top-2 right-2 text-gray-400 hover:text-blue-400 bg-gray-800 p-1.5 rounded transition z-10">
+                            <i class="fa-regular fa-copy"></i>
+                        </button>
+<pre class="text-xs leading-relaxed">import os
+import logging
+from fastapi import FastAPI
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+app = FastAPI()
+
+@app.get("/health")
+def health_check():
+    logger.info("Health check passed")
+    return {"status": "ok", "environment": os.getenv("ENVIRONMENT", "development")}
+
+@app.get("/api/demo")
+def demo_endpoint():
+    try:
+        return {"message": "Production ready improvement!"}
+    except Exception as e:
+        logger.error(f"Error occurred: {str(e)}")
+        return {"error": "Internal server error"}
+</pre>
+                    </div>
+                    <div class="mt-3 p-3 bg-blue-950/30 border border-blue-800/50 rounded-lg">
+                        <p class="text-xs text-blue-300"><strong>💡 Improvement:</strong> อย่าปล่อยให้ Production ไม่มี Health Check และ Logging เพราะจะยากมากเวลา Debug ปัญหาในภายหลัง!</p>
+                    </div>
+                </div>
+
+                <!-- Obsidian Meta Workflow -->
+                <div class="bg-slate-800 border border-slate-700 rounded-xl p-5">
+                    <h3 class="text-base font-bold text-white mb-2 flex items-center gap-2">
+                        <i class="fa-solid fa-folder-tree text-purple-400"></i> Obsidian Meta Workflow
+                    </h3>
+                    <p class="text-xs text-gray-400 mb-3">จัดการ Meta Data, Daily Note Template, Tagging และไฟล์ .gitignore สำหรับ Vault ของคุณ</p>
+                    <div class="bg-gray-950 p-3 rounded-lg border border-gray-800 font-mono text-xs text-gray-300 relative">
+                        <button onclick="copyText('# .gitignore สำหรับ Obsidian Vault\n.obsidian/Cache/\n.obsidian/Plugins/*/cache\n.DS_Store\n*.zip\n*.tmp\n__pycache__/\n\n# Daily Note Template\n---\ntags: [daily, journal]\ndate: {{date:YYYY‑MM‑DD}}\n---\n\n## ✅ Today Tasks\n\n## 📝 Notes\n\n## 🎯 Tomorrow Plan\n')" class="absolute top-2 right-2 text-gray-400 hover:text-purple-400 bg-gray-800 p-1.5 rounded transition z-10">
+                            <i class="fa-regular fa-copy"></i>
+                        </button>
+<pre class="text-xs leading-relaxed"># .gitignore สำหรับ Obsidian Vault
+.obsidian/Cache/
+.obsidian/Plugins/*/cache
+.DS_Store
+*.zip
+*.tmp
+__pycache__/
+
+# Daily Note Template
+---
+tags: [daily, journal]
+date: {{date:YYYY‑MM‑DD}}
+---
+
+## ✅ Today Tasks
+
+## 📝 Notes
+
+## 🎯 Tomorrow Plan
+</pre>
+                    </div>
+                    <div class="mt-3 p-3 bg-purple-950/30 border border-purple-800/50 rounded-lg">
+                        <p class="text-xs text-purple-300"><strong>💡 Improvement:</strong> แยกไฟล์ Cache ของ Obsidian ออกจาก Git จะทำให้ขนาด Commit เล็กลง และลด Conflict ที่ไม่จำเป็น!</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CI/CD Workflow Template -->
+            <div class="bg-slate-800 border border-slate-700 rounded-xl p-5 mt-6">
+                <h3 class="text-base font-bold text-white mb-2 flex items-center gap-2">
+                    <i class="fa-solid fa-code-branch text-sky-400"></i> CI / CD Workflow Template (GitHub Actions)
+                </h3>
+                <p class="text-xs text-gray-400 mb-3">เทมเพลตสำหรับรัน Test, Lint, Security Scan และ Build โปรเจกต์อัตโนมัติทุกครั้งที่ Push โค้ด</p>
+                <div class="bg-gray-950 p-3 rounded-lg border border-gray-800 font-mono text-xs text-gray-300 relative">
+                    <button onclick="copyText('# .github/workflows/devsecops-pipeline.yml\nname: DevSecOps Pipeline\non: [ push, pull_request ]\njobs:\n  scan:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - name: Setup Python\n        uses: actions/setup-python@v5\n        with:\n          python-version: \"3.11\"\n      - name: Install Dependencies\n        run: |\n          python -m pip install --upgrade pip\n          pip install bandit safety cyclonedx-pip\n      - name: Lint Code\n        run: echo \"Running linter...\"\n      - name: Security Scan Bandit\n        run: bandit -r ./src || true\n      - name: Vulnerability Scan Safety\n        run: safety check || true\n')" class="absolute top-2 right-2 text-gray-400 hover:text-sky-400 bg-gray-800 p-1.5 rounded transition z-10">
+                        <i class="fa-regular fa-copy"></i>
+                    </button>
+<pre class="text-xs leading-relaxed"># .github/workflows/devsecops-pipeline.yml
+name: DevSecOps Pipeline
+on: [ push, pull_request ]
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install bandit safety cyclonedx-pip
+      - name: Lint Code
+        run: echo "Running linter..."
+      - name: Security Scan Bandit
+        run: bandit -r ./src || true
+      - name: Vulnerability Scan Safety
+        run: safety check || true
+</pre>
+                </div>
+                <div class="mt-3 p-3 bg-sky-950/30 border border-sky-800/50 rounded-lg">
+                    <p class="text-xs text-sky-300"><strong>💡 New Knowledge:</strong> การใส่ Security Scan เข้าไปใน Pipeline จะช่วยจับปัญหาก่อนที่โค้ดจะถูก Deploy ไปยังเซิร์ฟเวอร์จริง!</p>
+                </div>
+            </div>
+
+            <!-- Go & Bazel Quick Reference -->
+            <div class="bg-slate-800 border border-slate-700 rounded-xl p-5 mt-6">
+                <h3 class="text-base font-bold text-white mb-2 flex items-center gap-2">
+                    <i class="fa-solid fa-gem text-orange-400"></i> Go & Bazel Quick Reference
+                </h3>
+                <p class="text-xs text-gray-400 mb-3">คู่มืออ้างอิงคำสั่งพื้นฐานสำหรับพัฒนาโปรเจกต์ภาษา Go และ Build ด้วย Bazel</p>
+                <div class="bg-gray-950 p-3 rounded-lg border border-gray-800 font-mono text-xs text-gray-300 relative">
+                    <button onclick="copyText('# Go Commands\ngo mod init myproject\ngo mod tidy\ngo run main.go\ngo build -o app ./cmd/server\ngo test -v ./...\n\n# Bazel Commands\nbazel build //...\nbazel test //...\nbazel run //cmd:server\nbazel clean\n')" class="absolute top-2 right-2 text-gray-400 hover:text-orange-400 bg-gray-800 p-1.5 rounded transition z-10">
+                        <i class="fa-regular fa-copy"></i>
+                    </button>
+<pre class="text-xs leading-relaxed"># Go Commands
+go mod init myproject
+go mod tidy
+go run main.go
+go build -o app ./cmd/server

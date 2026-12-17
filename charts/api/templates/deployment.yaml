@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "api.fullname" . }}
+  labels:
+    {{- include "api.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount | default 2 }}
+  selector:
+    matchLabels:
+      {{- include "api.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "api.selectorLabels" . | nindent 8 }}
+    spec:
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds | default 35 }}
+      containers:
+        - name: api
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy | default "IfNotPresent" }}
+          ports:
+            - name: http
+              containerPort: {{ (.Values.service).port | default 8000 }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "api.fullname" . }}-config
+            - secretRef:
+                name: {{ include "api.secretName" . }}
+          readinessProbe:
+            httpGet:
+              path: {{ (((.Values.probes).readiness).path) | default "/api/v1/health" }}
+              port: http
+            initialDelaySeconds: {{ (((.Values.probes).readiness).initialDelaySeconds) | default 5 }}
+            periodSeconds: {{ (((.Values.probes).readiness).periodSeconds) | default 10 }}
+            timeoutSeconds: {{ (((.Values.probes).readiness).timeoutSeconds) | default 3 }}
+            failureThreshold: {{ (((.Values.probes).readiness).failureThreshold) | default 3 }}
+          livenessProbe:
+            httpGet:
+              path: {{ (((.Values.probes).liveness).path) | default "/api/v1/health" }}
+              port: http
+            initialDelaySeconds: {{ (((.Values.probes).liveness).initialDelaySeconds) | default 10 }}
+            periodSeconds: {{ (((.Values.probes).liveness).periodSeconds) | default 15 }}
+            timeoutSeconds: {{ (((.Values.probes).liveness).timeoutSeconds) | default 3 }}
+            failureThreshold: {{ (((.Values.probes).liveness).failureThreshold) | default 3 }}
+          {{- if .Values.resources }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          {{- end }}

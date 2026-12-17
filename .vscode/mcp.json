@@ -41,15 +41,12 @@
       "env": {
         "OLLAMA_HOST": "${env:OLLAMA_HOST}"
       }
+    },
+    {
+  "mcpServers": {
+    "coderabbit": {
+      "url": "https://mcp.coderabbit.ai/"
     }
   }
-}
-    "typhoon": {
-      "command": "npx",
-      "args": ["-y", "typhoon-mcp"],
-      "env": {
-        "TYPHOON_API_KEY": "${env:TYPHOON_API_KEY}"
-      }
-    }
   }
 }

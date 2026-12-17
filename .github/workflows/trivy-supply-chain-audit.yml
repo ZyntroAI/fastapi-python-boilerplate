@@ -1,0 +1,54 @@
+
+name: Trivy Supply Chain Audit
+
+on:
+  pull_request:
+    branches:
+      - main
+      - develop
+
+  push:
+    branches:
+      - main
+      - develop
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trivy-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: Audit Trivy References
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Setup Bash
+        run: bash --version
+
+      - name: Audit Trivy References
+        run: |
+          bash scripts/audit_trivy_supply_chain.sh
+
+      - name: Verify Reference Policy
+        run: |
+          echo "Checking Trivy action pinning policy"
+
+          if grep -RInE \
+            'aquasecurity/trivy-action@(master|main)' \
+            .github/workflows; then
+            echo "::error::Mutable Trivy Action reference found"
+            exit 1
+          fi
+
+          echo "PASS: No mutable Trivy Action references"

@@ -1,0 +1,66 @@
+
+name: GitHub Pages Security
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  schedule:
+    - cron: "30 2 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dependency-audit:
+    name: Ruby Dependency Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+
+      - name: Install Bundler
+        run: gem install bundler
+
+      - name: Install Dependencies
+        run: bundle install
+
+      - name: Check Outdated Dependencies
+        continue-on-error: true
+        run: bundle outdated
+
+      - name: Generate Security Report
+        if: always()
+        run: |
+          mkdir -p reports
+
+          cat > reports/security-report.json <<EOF
+          {
+            "workflow": "pages-security",
+            "repository": "${GITHUB_REPOSITORY}",
+            "commit": "${GITHUB_SHA}",
+            "status": "${{ job.status }}",
+            "audit_type": "ruby-dependency"
+          }
+          EOF
+
+      - name: Upload Security Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pages-security-report
+          path: reports/security-report.json
+          retention-days: 30

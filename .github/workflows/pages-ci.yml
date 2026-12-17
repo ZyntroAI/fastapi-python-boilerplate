@@ -1,0 +1,270 @@
+
+name: Unified GitHub Pages CI/CD
+
+on:
+  push:
+    branches: [main, develop]
+
+  pull_request:
+    branches: [main, develop]
+
+  schedule:
+    - cron: "30 2 * * 1"
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-ci-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+
+  # ==========================================
+  # 1. BUILD
+  # ==========================================
+
+  build:
+    name: Jekyll Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Build Jekyll
+        run: |
+          bundle exec jekyll build \
+            --destination _site
+
+      - name: Validate Build Output
+        run: |
+          test -f _site/index.html
+          test -d _site
+
+      - name: Generate Build Report
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          mkdir -p reports
+
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from datetime import datetime, timezone
+
+          site = Path("_site")
+
+          report = {
+              "workflow": "pages-ci",
+              "stage": "build",
+              "status": os.getenv("JOB_STATUS"),
+              "repository": os.getenv("GITHUB_REPOSITORY"),
+              "commit": os.getenv("GITHUB_SHA"),
+              "timestamp": datetime.now(
+                  timezone.utc
+              ).isoformat(),
+              "html_files": (
+                  len(list(site.rglob("*.html")))
+                  if site.exists() else 0
+              )
+          }
+
+          Path("reports/build-report.json").write_text(
+              json.dumps(report, indent=2),
+              encoding="utf-8"
+          )
+          PY
+
+      - name: Upload Build Artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jekyll-site
+          path: _site/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload Build Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-report
+          path: reports/build-report.json
+          if-no-files-found: warn
+          retention-days: 30
+
+  # ==========================================
+  # 2. SITE VALIDATION
+  # ==========================================
+
+  validate:
+    name: Site Quality Validation
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download Site Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: jekyll-site
+          path: _site
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate HTML and Links
+        id: validation
+        run: |
+          python scripts/validate_site.py
+
+      - name: Upload Validation Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: validation-report
+          path: reports/validation-report.json
+          if-no-files-found: warn
+          retention-days: 30
+
+  # ==========================================
+  # 3. SECURITY AUDIT
+  # ==========================================
+
+  security:
+    name: Dependency Security Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+
+      - name: Install Bundler Audit
+        run: gem install bundler-audit
+
+      - name: Run Ruby Security Audit
+        id: audit
+        continue-on-error: true
+        run: |
+          bundle-audit check --update
+
+      - name: Generate Security Report
+        if: always()
+        env:
+          AUDIT_OUTCOME: ${{ steps.audit.outcome }}
+        run: |
+          mkdir -p reports
+
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from datetime import datetime, timezone
+
+          outcome = os.getenv("AUDIT_OUTCOME", "unknown")
+
+          report = {
+              "workflow": "pages-ci",
+              "stage": "security",
+              "scanner": "bundler-audit",
+              "status": (
+                  "PASS" if outcome == "success"
+                  else "FAIL"
+              ),
+              "repository": os.getenv("GITHUB_REPOSITORY"),
+              "commit": os.getenv("GITHUB_SHA"),
+              "timestamp": datetime.now(
+                  timezone.utc
+              ).isoformat()
+          }
+
+          Path("reports/security-report.json").write_text(
+              json.dumps(report, indent=2),
+              encoding="utf-8"
+          )
+          PY
+
+      - name: Upload Security Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-report
+          path: reports/security-report.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Enforce Security Gate
+        if: steps.audit.outcome != 'success'
+        run: |
+          echo "Security audit failed."
+          exit 1
+
+  # ==========================================
+  # 4. PRODUCTION DEPLOYMENT
+  # ==========================================
+
+  deploy:
+    name: Deploy Production Website
+
+    needs:
+      - build
+      - validate
+      - security
+
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' ||
+       github.event_name == 'workflow_dispatch')
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    permissions:
+      pages: write
+      id-token: write
+
+    steps:
+      - name: Deploy GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
+
+      - name: Deployment Summary
+        run: |
+          {
+            echo "## Production Deployment"
+            echo ""
+            echo "- Status: SUCCESS"
+            echo "- URL: ${{ steps.deployment.outputs.page_url }}"
+            echo "- Commit: $GITHUB_SHA"
+          } >> "$GITHUB_STEP_SUMMARY"

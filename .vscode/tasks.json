@@ -1,0 +1,56 @@
+
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Setup: VS Code Workspace",
+      "type": "process",
+      "command": "python",
+      "args": ["scripts/setup-vscode.py"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Check: Required Tools",
+      "type": "process",
+      "command": "python",
+      "args": ["scripts/check-required-tools.py"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Validate: Workspace",
+      "type": "process",
+      "command": "python",
+      "args": ["scripts/validate-workspace.py"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Build: Frontend",
+      "type": "shell",
+      "command": "npm run build",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test: Frontend",
+      "type": "shell",
+      "command": "npm test",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test: Backend",
+      "type": "shell",
+      "command": "python -m pytest",
+      "problemMatcher": []
+    },
+    {
+      "label": "Quality: Full Check",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+        "Check: Required Tools",
+        "Validate: Workspace",
+        "Test: Frontend",
+        "Test: Backend"
+      ],
+      "problemMatcher": []
+    }
+  ]
+}

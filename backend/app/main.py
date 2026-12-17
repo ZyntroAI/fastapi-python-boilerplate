@@ -1,53 +1,29 @@
-"""FastAPI entrypoint for the ZyntroAI backend.
-
-Faithful to the merged spec with two hardening additions:
-- lifespan (instead of deprecated on_event) for startup/shutdown.
-- domain-error -> JSON exception handler registration.
-The `/health` route and `/api/v1` router mount match the spec exactly.
-"""
-from __future__ import annotations
-
-from contextlib import asynccontextmanager
-
 from fastapi import FastAPI, Request
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from app.observability import logger, tracer
+from sentry_sdk.integrations.asgi import SentryAsgiMiddleware
+import time
+import sentry_sdk
 
-from app.api.v1.routes import api_router
-from app.core.config import get_settings
-from app.core.exceptions import AppError
-from app.infrastructure.db import init_db
-
-settings = get_settings()
-
-
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    # Only auto-create tables in non-production; prod relies on Alembic.
-    if settings.environment != "production":
-        await init_db()
-    yield
-
-
-app = FastAPI(title=settings.app_name, debug=settings.debug, lifespan=lifespan)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.cors_origins,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+sentry_sdk.init(
+    dsn="YOUR_SENTRY_DSN",
+    traces_sample_rate=1.0,
 )
 
-
-@app.exception_handler(AppError)
-async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
-    return JSONResponse(status_code=exc.status_code, content=exc.to_response())
-
-
-app.include_router(api_router, prefix="/api/v1")
-
-
-@app.get("/health")
-async def health() -> dict:
-    return {"status": "ok", "env": settings.environment}
+app = FastAPI()
+app.add_middleware(SentryAsgiMiddleware)
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    start_time = time.time()
+    with tracer.start_as_current_span(f"{request.method} {request.url.path}"):
+        response = await call_next(request)
+        duration = round((time.time() - start_time) * 1000, 2)
+        logger.info(
+            "request completed",
+            extra={
+                "method": request.method,
+                "path": request.url.path,
+                "status_code": response.status_code,
+                "duration_ms": duration,
+            },
+        )
+    return response

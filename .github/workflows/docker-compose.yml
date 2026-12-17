@@ -1,0 +1,37 @@
+# Two API replicas sharing one Redis. Start with:
+#   API_KEY=... TICKET_SECRET=... docker compose up --build
+# Then run the two-replica check against the published ports:
+#   REDIS_URL is unused here. The replicas reach Redis by service name.
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api-a:
+    build: .
+    environment:
+      API_KEY: ${API_KEY:?set API_KEY}
+      TICKET_SECRET: ${TICKET_SECRET:?set TICKET_SECRET}
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - "8001:8000"
+
+  api-b:
+    build: .
+    environment:
+      API_KEY: ${API_KEY:?set API_KEY}
+      TICKET_SECRET: ${TICKET_SECRET:?set TICKET_SECRET}
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - "8002:8000"

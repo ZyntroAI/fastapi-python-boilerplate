@@ -1,28 +1,36 @@
-from pydantic_settings import BaseSettings, SettingsConfigDict
 from functools import lru_cache
 
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
 class Settings(BaseSettings):
-    # Priority: env > .env > defaults
-    model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
-        extra="ignore",  # discard unknown keys → faster parse
-        case_sensitive=False,
-    )
+model_config = SettingsConfigDict(
+env_file=".env",
+env_file_encoding="utf-8",
+case_sensitive=False,
+extra="ignore",
+)
 
-    app_name: str = "ZyntroAI"
-    debug: bool = False
-    api_timeout: int = 30
-    redis_url: str = "redis://localhost:6379/0"
+project_name: str = "ZyntroAI FastAPI Boilerplate"
 
-@lru_cache(maxsize=1)  # ✅ SINGLETON — parse ONCE
+app_env: str = "development"
+
+debug: bool = False
+
+api_timeout: int = Field(default=30, ge=1, le=300)
+
+app_port: int = Field(default=8080, ge=1, le=65535)
+
+allowed_origins: list[str] = Field(
+    default_factory=lambda: ["http://localhost:3000"]
+)
+
+database_url: str | None = None
+
+redis_url: str = "redis://localhost:6379/0"
+
+@lru_cache(maxsize=1)
 def get_settings() -> Settings:
-    return Settings()
- 
- 
-- Why:  lru_cache  ensures config parsed once → no repeated I/O/parsing
-- Load time: ~1–3ms vs ~20–50ms per repeated load
- 
-2. Redis-Backed Dynamic Config (for multi-agent)
- 
-python
+return Settings()
+
+settings = get_settings()

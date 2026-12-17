@@ -1,0 +1,13 @@
+git checkout main
+git pull origin main
+git checkout -b feature/fastapi-ci-cd
+
+git add .github/ docs/CI_CD.md README.md
+git commit -m "feat(ci): implement enterprise CI/CD automation for FastAPI"
+git push -u origin feature/fastapi-ci-cd
+
+gh pr create \
+  --base main \
+  --head feature/fastapi-ci-cd \
+  --title "feat(ci): implement enterprise CI/CD automation for FastAPI" \
+  --body-file .github/PULL_REQUEST_TEMPLATE.md

@@ -1,0 +1,29 @@
+# Standalone agent image (agent.py): OpenAI API key or Docker Model Runner backend.
+# Build: docker build -f Dockerfile.agent -t zyntroai-manus-agent .
+
+FROM python:3.14-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy
+
+WORKDIR /app
+
+RUN pip install --no-cache-dir uv
+
+COPY pyproject.toml ./
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv pip install --system .
+
+COPY agent.py ./
+RUN python -m compileall -q agent.py
+
+COPY docker/agent-entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+RUN adduser --system --create-home app \
+    && chown -R app:app /app
+USER app
+
+ENTRYPOINT ["/entrypoint.sh"]

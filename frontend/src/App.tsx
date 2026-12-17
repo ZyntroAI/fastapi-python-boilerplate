@@ -1,59 +1,57 @@
-import { useEffect, useState } from "react";
-import { api, type Item } from "./lib/api";
+import { useEffect, useState } from 'react';
+import ApiService from './lib/services/api';
 
-export function App() {
-  const [items, setItems] = useState<Item[]>([]);
-  const [name, setName] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [health, setHealth] = useState<string>("checking…");
+interface ApiStatus {
+  status: string;
+  version: string;
+}
+
+function App() {
+  const [apiStatus, setApiStatus] = useState<ApiStatus | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    api.health().then((h) => setHealth(h.status)).catch(() => setHealth("offline"));
-    refresh();
+    const checkApi = async () => {
+      try {
+        const res = await ApiService.get('/api/v1/health');
+        setApiStatus(res.data);
+      } catch (err) {
+        console.error('API connection failed:', err);
+        setApiStatus({ status: 'disconnected', version: 'N/A' });
+      } finally {
+        setLoading(false);
+      }
+    };
+    checkApi();
   }, []);
 
-  async function refresh() {
-    setItems(await api.listItems());
-  }
-
-  async function create() {
-    setError(null);
-    if (!name.trim()) return;
-    try {
-      await api.createItem({ name: name.trim() });
-      setName("");
-      await refresh();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "create failed");
-    }
-  }
-
   return (
-    <main style={{ fontFamily: "system-ui", maxWidth: 640, margin: "3rem auto", padding: "0 1rem" }}>
-      <h1>ZyntroAI Console</h1>
-      <p>
-        Backend: <strong>{health}</strong>
-      </p>
+    <div style={{ minHeight: '100vh', padding: '2rem', background: '#f8fafc' }}>
+      <header style={{ textAlign: 'center', marginBottom: '3rem' }}>
+        <h1 style={{ fontSize: '2rem', color: '#1e293b' }}>⚡ FastAPI + React Boilerplate</h1>
+        <p style={{ color: '#64748b' }}>Production-ready starter kit</p>
+      </header>
 
-      <div style={{ display: "flex", gap: 8, margin: "1rem 0" }}>
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && create()}
-          placeholder="New item name"
-          aria-label="Item name"
-        />
-        <button onClick={create}>Add</button>
-      </div>
-      {error && <p style={{ color: "crimson" }}>{error}</p>}
-
-      <ul>
-        {items.map((it) => (
-          <li key={it.id}>
-            {it.name} <span style={{ color: "#888" }}>#{it.id}</span>
-          </li>
-        ))}
-      </ul>
-    </main>
+      <main style={{ maxWidth: '600px', margin: '0 auto' }}>
+        <div style={{
+          padding: '1.5rem',
+          borderRadius: '12px',
+          background: apiStatus?.status === 'ok' ? '#f0fdf4' : '#fef2f2',
+          border: `1px solid ${apiStatus?.status === 'ok' ? '#86efac' : '#fca5a5'}`
+        }}>
+          <h3 style={{ margin: '0 0 0.5rem' }}>API Status</h3>
+          {loading ? (
+            <p>Checking connection...</p>
+          ) : (
+            <>
+              <p><strong>Status:</strong> {apiStatus?.status}</p>
+              <p><strong>Version:</strong> {apiStatus?.version}</p>
+            </>
+          )}
+        </div>
+      </main>
+    </div>
   );
 }
+
+export default App;

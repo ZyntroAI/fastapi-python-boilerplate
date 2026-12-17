@@ -1,0 +1,26 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: reject-unsigned-images
+spec:
+  validationFailureAction: Enforce
+  background: false
+  rules:
+    - name: verify-container-image-signatures
+      match:
+        any:
+        - resources:
+            kinds:
+              - Pod
+              - Deployment
+              - StatefulSet
+              - DaemonSet
+              - ReplicaSet
+      verifyImages:
+        - image: "*"
+          repository: "ghcr.io/myorg/*"
+          attestors:
+            - count: 1
+              entries:
+                - keys:
+                    - publicKey: "keys/cosign.pub"

@@ -1,92 +1,54 @@
 # ==============================================
-# ZyntroAI — Git Attributes & Merge Strategy
-# ==============================================
-# Policy:
-#   • Documentation → additive merge (union) — ปลอดภัยสำหรับเนื้อหา
-#   • Code → strict merge only — ต้องแก้ conflict ด้วยตัวเอง
-#   • Lock/Binary → no merge — ป้องกันความเสียหายของไฟล์อ้างอิง
+# Standard Git Attributes
+# FastAPI Python Boilerplate
 # ==============================================
 
-# ──────────────────────────────────────────────
-# 📝 Documentation: Additive Merge (Union)
-# ──────────────────────────────────────────────
-# ใช้ union เฉพาะไฟล์ที่ลำดับบรรทัดไม่มีความสำคัญ
-*.md              merge=union
-*.mdx             merge=union
-knowledge/**/*.md merge=union
-docs/**/*.md      merge=union
-README*.md        merge=union
-CHANGELOG*.md     merge=union
+# ─── Line Endings ───
+* text=auto
 
-# ──────────────────────────────────────────────
-# 💻 Source Code: Strict Merge Only
-# ──────────────────────────────────────────────
-# ไม่เคยใช้ union กับโค้ด — ต้องแก้ conflict ด้วยตัวเองเสมอ
-*.py              merge=text  diff=python
-*.pyw             merge=text  diff=python
-*.js              merge=text  diff=javascript
-*.jsx             merge=text  diff=javascript
-*.ts              merge=text  diff=javascript
-*.tsx             merge=text  diff=javascript
-*.mjs             merge=text  diff=javascript
-*.cjs             merge=text  diff=javascript
-*.json            merge=text
-*.yml             merge=text
-*.yaml            merge=text
-*.toml            merge=text
-*.xml             merge=text
-*.html            merge=text
-*.css             merge=text
-*.scss            merge=text
-*.sql             merge=text
+# ─── Explicit Binary Files ───
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.pdf binary
+*.zip binary
+*.exe binary
+*.dll binary
+*.so binary
+*.dylib binary
 
-# ──────────────────────────────────────────────
-# 🔒 Lock Files: NEVER Merge Content
-# ──────────────────────────────────────────────
-# สำคัญมาก — ห้าม merge ไฟล์ล็อกโดยเด็ดขาด
-*.lock            merge=binary -diff
-pnpm-lock.yaml    merge=binary -diff  # ✅ เพิ่มสำหรับ pnpm
-poetry.lock       merge=binary -diff
-package-lock.json merge=binary -diff
-uv.lock           merge=binary -diff
-yarn.lock         merge=binary -diff
-Pipfile.lock      merge=binary -diff
+# ─── Scripts & Text Files ───
+*.sh text eol=lf
+*.bash text eol=lf
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
 
-# ──────────────────────────────────────────────
-# 🚫 Generated / Build Artifacts: Hide from Stats
-# ──────────────────────────────────────────────
-*.pyc             -diff linguist-generated
-__pycache__/      export-ignore
-node_modules/     export-ignore
-dist/             export-ignore
-build/            export-ignore
-*.min.js          -diff linguist-generated
-*.min.css         -diff linguist-generated
-*.map             -diff linguist-generated
-.DS_Store         export-ignore
-Thumbs.db         export-ignore
+*.py text
+*.js text
+*.ts text
+*.json text
+*.yml text
+*.yaml text
+*.toml text
+*.md text
+*.rst text
+*.txt text
+*.html text
+*.css text
+*.scss text
+*.vue text
+*.jsx text
+*.tsx text
 
-# ──────────────────────────────────────────────
-# 🔤 Line Endings (Cross-Platform Consistency)
-# ──────────────────────────────────────────────
-*                 text=auto eol=lf
-*.ps1             text eol=crlf
-*.bat             text eol=crlf
-*.cmd             text eol=crlf
+# ─── Documentation ───
+LICENSE text
+README.md text
+CHANGELOG.md text
 
-# ──────────────────────────────────────────────
-# 🖼️ Binary Files: Never Modify
-# ──────────────────────────────────────────────
-*.png             binary
-*.jpg             binary
-*.jpeg            binary
-*.gif             binary
-*.ico             binary
-*.svg             binary
-*.webp            binary
-*.pdf             binary
-*.zip             binary
-*.tar             binary
-*.gz              binary
-*.tgz             binary
-*.woff2           binary
+# ─── Ignore diffs for specific files ───
+# *.lock - treated as binary in diff
+# package-lock.json -w -c binary

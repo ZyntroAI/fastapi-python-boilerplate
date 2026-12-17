@@ -1,43 +1,37 @@
-"""App settings — thin config used by several modules.
+from __future__ import annotations
 
-Note: this file lives alongside app/core/config.py (the fuller settings
-source). It is imported directly by env.py, core/security.py, core/performance.py
-and tests. It must import BaseSettings (was missing) and expose the fields those
-consumers reference plus a `settings` singleton.
-"""
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    ENV: str = "production"
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
 
-    # Database
-    DATABASE_URL: str = "sqlite+aiosqlite:///./dev.db"
+    app_name: str = "fastapi-boilerplate"
+    debug: bool = False
 
-    # JWT
-    JWT_SECRET_KEY: str = "super-secret-change-in-production"
-    JWT_ALGORITHM: str = "HS256"
+    # Database & Connection Pool
+    database_url: str = Field(default="postgresql+asyncpg://postgres:postgres@localhost:5432/app")
+    db_pool_size: int = Field(default=20, ge=1)
+    db_max_overflow: int = Field(default=10, ge=0)
+    db_pool_timeout: int = Field(default=30, ge=1)
+    db_pool_recycle: int = Field(default=3600, ge=60)
+    db_pool_pre_ping: bool = True
 
-    # Redis (optional)
-    REDIS_URL: str = "redis://localhost:6379/0"
-
-    # Sentry / cache / misc
-    SENTRY_DSN: str | None = None
-    CACHE_ENABLED: bool = True
-    CACHE_TTL: int = 300
-
-    # Central Credential Broker (metadata-only)
-    CREDENTIAL_BROKER_URL: str | None = None
-    BROKER_TOKEN: str | None = None
-
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # Row-Level Security (RLS) & Transaction Timeout
+    db_rls_tenant_param: str = Field(
+        default="app.current_tenant_id",
+        pattern=r"^[a-z_]+\.[a-z_]+$",
+    )
+    db_statement_timeout_ms: int | None = Field(default=15_000, ge=100)
 
 
-@lru_cache()
-def get_settings() -> "Settings":
+@lru_cache
+def get_settings() -> Settings:
     return Settings()
-
-
-settings = get_settings()
