@@ -1,671 +1,204 @@
-## CI/CD Status
+ผมปรับ README.md ใหม่ให้เป็นเอกสารหลักของ Repository โดยรวม 3 ส่วนเข้าด้วยกัน ได้แก่
+
+* FastAPI + React/TypeScript Boilerplate — Full-stack application architecture
+
+* ZyntroAI Manus Runtime — Durable Multi-Tenant AI Agent Orchestration
+
+* DevSecOps & CI/CD — Automated testing, security scanning, Docker และ deployment
+
+ปรับเนื้อหาให้เป็นมาตรฐาน GitHub Repository Documentation รองรับทั้ง Developer, AI Coding Agents และ Contributors
+
+# ZyntroAI FastAPI Python Boilerplate
 
 [![Docker Build](https://github.com/ZyntroAI/fastapi-python-boilerplate/actions/workflows/docker-build.yml/badge.svg)](https://github.com/ZyntroAI/fastapi-python-boilerplate/actions/workflows/docker-build.yml)
+[![CodeQL](https://github.com/ZyntroAI/fastapi-python-boilerplate/actions/workflows/codeql.yml/badge.svg)](https://github.com/ZyntroAI/fastapi-python-boilerplate/actions/workflows/codeql.yml)
+[![CI](https://github.com/ZyntroAI/fastapi-python-boilerplate/actions/workflows/ci.yml/badge.svg)](https://github.com/ZyntroAI/fastapi-python-boilerplate/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/ZyntroAI/fastapi-python-boilerplate)](LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.12%2B-blue.svg)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688.svg)](https://fastapi.tiangolo.com/)
+[![React](https://img.shields.io/badge/React-18-61DAFB.svg)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6.svg)](https://www.typescriptlang.org/)
+[![Docker](https://img.shields.io/badge/Docker-Ready-2496ED.svg)](https://www.docker.com/)
 
-# ZyntroAI Manus — Durable Multi-Tenant Agent Runtime
+**Production-oriented Full-Stack Platform & Durable Multi-Tenant AI Agent Runtime**
 
-A durable, multi-tenant agent orchestration runtime that safely executes,
-recovers, retries, and evaluates AI agent tasks across providers. This package
-(`zyntroai-manus-runtime`) contains the FastAPI submission API, the lease-based
-worker engine, the transactional outbox, the approval flow, and tool adapters.
+A modular development platform by **ZyntroAI**, combining FastAPI, React, TypeScript, PostgreSQL, Docker, and AI agent orchestration.
 
-## Core Design Principles
+Designed to provide a maintainable foundation for building secure APIs, scalable applications, and durable AI-powered workflows.
 
-1. **The runtime is the source of truth for task state** — agents never track state externally.
-2. **Idempotency everywhere** — repeated submissions cannot duplicate execution.
-3. **Atomic inbox → outbox transactions** to prevent lost events.
-4. **Deterministic event replay** for debugging, evaluation, and audit.
-5. **Strict tenant isolation** — PostgreSQL Row-Level Security in production.
-6. **Circuit breakers and bounded retries** to protect against provider outages.
+แพลตฟอร์ม Full-Stack สำหรับพัฒนาระบบ Backend, Frontend และ AI Agent โดยเน้น Modular Architecture, Security, Reliability และ Automated DevSecOps.
 
-## Project Structure
+---
+
+## Table of Contents
+
+- [Overview](#overview)
+- [Core Capabilities](#core-capabilities)
+- [Architecture](#architecture)
+- [Technology Stack](#technology-stack)
+- [Project Structure](#project-structure)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Configuration](#configuration)
+- [Running the Application](#running-the-application)
+- [API Documentation](#api-documentation)
+- [AI Agent Runtime](#ai-agent-runtime)
+- [Frontend Development](#frontend-development)
+- [Database and Migrations](#database-and-migrations)
+- [Docker Deployment](#docker-deployment)
+- [CI/CD and DevSecOps](#cicd-and-devsecops)
+- [Testing and Quality](#testing-and-quality)
+- [Security](#security)
+- [Monitoring and Observability](#monitoring-and-observability)
+- [Development Guidelines](#development-guidelines)
+- [Roadmap](#roadmap)
+- [Contributing](#contributing)
+- [License](#license)
+
+---
+
+# 1. Overview
+
+## English
+
+ZyntroAI FastAPI Python Boilerplate is a modular full-stack foundation for developing modern web applications and AI-powered backend services.
+
+The platform combines:
+
+- FastAPI REST API architecture.
+- React and TypeScript frontend.
+- PostgreSQL database integration.
+- JWT-based authentication.
+- Docker containerization.
+- Automated CI/CD pipelines.
+- Security scanning and dependency analysis.
+- Durable multi-tenant AI agent execution.
+- Task orchestration, retry, recovery, and evaluation.
+
+The repository is designed to support both conventional application development and advanced AI agent workflows.
+
+## ภาษาไทย
+
+ZyntroAI FastAPI Python Boilerplate เป็นโครงสร้างพื้นฐานสำหรับพัฒนาระบบ Web Application และ AI Backend โดยแยกส่วนประกอบออกเป็นโมดูล สามารถพัฒนา ทดสอบ และติดตั้งใช้งานได้อย่างเป็นระบบ
+
+เป้าหมายหลักคือการสร้างแพลตฟอร์มที่สามารถขยายไปสู่ระบบ AI Agent, Multi-Tenant Services และ Production Deployment ได้ในอนาคต
+
+---
+
+# 2. Core Capabilities
+
+| Component | Description |
+|---|---|
+| FastAPI Backend | Modular REST API |
+| React Frontend | Modern user interface |
+| TypeScript | Static type safety |
+| Authentication | JWT Bearer Token |
+| PostgreSQL | Persistent relational storage |
+| SQLAlchemy | Database ORM |
+| Alembic | Database migrations |
+| AI Agent Runtime | Durable task orchestration |
+| Task Queue | Asynchronous execution |
+| Transactional Outbox | Reliable event delivery |
+| Approval Workflow | Human-in-the-loop control |
+| Docker | Containerized deployment |
+| Kubernetes | Container orchestration |
+| GitHub Actions | CI/CD automation |
+| DevSecOps | Automated security validation |
+| Prometheus | Metrics collection |
+
+---
+
+# 3. Architecture
+
+The platform follows a modular architecture with clearly separated responsibilities.
 
 ```text
-zyntroai-manus-runtime/
-├── app/
-│   ├── main.py                 # FastAPI application and routes
-│   ├── config.py               # Pydantic settings (env / .env)
-│   ├── adapters/               # External tool adapters (GitHub, …)
-│   ├── engine/                 # State machine, repository, task service, outbox
-│   ├── gateway/registry.py      # Tool registry and discovery
-│   ├── observability/metrics.py # Prometheus metrics + optional OTLP export
-│   └── auth/                   # Tenant and actor dependencies
-├── migrations/                 # Alembic migrations
-├── tests/                      # pytest suites (asyncio auto mode)
-├── docker/                     # Images and helper entrypoints
-└── pyproject.toml
-```
-fastapi-python-boilerplate/
-├── frontend/
-│   ├── src/
-│   │   ├── components/           ✨ NEW (ShadCN UI)
-│   │   │   └── ui/
-│   │   ├── lib/
-│   │   │   ├── layout/
-│   │   │   │   └── MainLayout.tsx ✨ UPDATED
-│   │   │   └── utils.ts
-│   │   └── pages/
-│   │       ├── Dashboard.tsx      ✨ UPDATED
-│   │       └── ItemsPage.tsx      ✨ UPDATED
-│   ├── tailwind.config.js         ✨ NEW
-│   ├── postcss.config.js          ✨ NEW
-│   └── components.json
-└── ...
-
-
-
-| Module | Responsibility |
-| --- | --- |
-| `app.main` | HTTP API: task submit/get, approvals, health, metrics |
-| `app.engine.state_machine` | Valid task transitions and terminal states |
-| `app.engine.repository` | Lease-guarded finalization, retries, reads |
-| `app.engine.task_service` | Task creation and idempotency handling |
-| `app.engine.outbox` | Atomic claim, retry, dead-letter, retention cleanup |
-| `app.adapters` | External tool adapters |
-| `app.gateway.registry` | Tool registry and discovery listing |
-| `app.observability.metrics` | Prometheus metrics plus optional OTLP export |
-| `app.config` | Settings loaded from environment variables / `.env` |
-
-## Requirements
-
-- Python ≥ 3.11
-- PostgreSQL ≥ 14 for the runtime (SQLite only for local experimentation)
-- Redis (optional, for caching)
-
-## Install
-
-```bash
-python -m venv .venv
-
-# Linux/macOS
-source .venv/bin/activate
-
-# Windows PowerShell
-.venv\Scripts\Activate.ps1
-
-pip install -e ".[dev,otel]"
+                    ZyntroAI Platform
+                           |
+          +----------------+----------------+
+          |                                 |
+     Frontend Layer                    Backend Layer
+          |                                 |
+     React + TypeScript                 FastAPI
+          |                                 |
+     ShadCN UI                         API Router
+     Tailwind CSS                      Middleware
+     Vite                              Authentication
+          |                                 |
+          +----------------+----------------+
+                           |
+                    Service Layer
+                           |
+          +----------------+----------------+
+          |                |                |
+       Database        AI Runtime       Integration
+          |                |                |
+      PostgreSQL        Planner          GitHub API
+      SQLAlchemy        Task Queue       AI Providers
+      Alembic           Worker           Tool Adapters
+                        Validator
+                        Outbox
+                           |
+                    Infrastructure
+                           |
+                 Docker / Kubernetes
+                           |
+                  GitHub Actions
+                           |
+                 CI/CD & DevSecOps
 ```
 
-- `dev` adds pytest, pytest-asyncio, ruff, mypy, testcontainers, pip-audit.
-- `otel` adds the OpenTelemetry OTLP exporter (optional).
+## Architectural Principles
 
-Copy an `.env` template if the repository provides one, then fill in the values;
-unknown environment variables are ignored.
-
-## Configuration
-
-Settings load from environment variables first, then a local `.env` file.
-
-| Variable | Purpose | Default |
-| --- | --- | --- |
-| `DATABASE_URL` / `database_url` | Postgres DSN; non-SQLite required in production | `postgresql+psycopg://manus:manus@localhost:5432/manus` |
-| `WORKER_ID` | Worker identity recorded on leases | `worker-local` |
-| `WORKER_CONCURRENCY` | Concurrent worker tasks (1–64) | `4` |
-| `LEASE_SECONDS` | Task lease duration | `60` |
-| `HEARTBEAT_SECONDS` | Lease renewal interval (must be < `LEASE_SECONDS`) | `15` |
-| `MAX_ATTEMPTS` | Maximum attempts before failure / dead-letter | `5` |
-| `RETRY_BASE_SECONDS`, `RETRY_MAX_SECONDS` | Exponential backoff bounds | `2`, `300` |
-| `TASK_TIMEOUT_SECONDS` | Per-task execution timeout | `120` |
-| `GITHUB_TOKEN` | Enables the GitHub adapter when set | unset |
-| `MANUS_WEBHOOK`, `MANUS_SECRET` | Manus provider adapter credentials | unset |
-
-Production guards: startup rejects the default JWT secret and any SQLite URL
-when `ENV=production`.
-
-## Run Locally
-
-**Terminal 1 — API:**
-
-```bash
-uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
-```
-
-- Swagger UI: <http://127.0.0.1:8000/docs>
-- ReDoc: <http://127.0.0.1:8000/redoc>
-
-**Terminal 2 — Worker:**
-
-```bash
-python -m app.worker
-# Expected: worker started, polling the queue and renewing leases.
-```
-
-**Submit a task:**
-
-```bash
-curl -X POST http://127.0.0.1:8000/v1/tasks \
-  -H "Content-Type: application/json" \
-  -d '{
-    "tool_name": "github",
-    "arguments": {"method": "GET", "path": "/repos"},
-    "idempotency_key": "demo-001",
-    "max_attempts": 3
-  }'
-```
-
-Response:
-
-```json
-{
-  "task_id": "7c9e9f2a-…",
-  "status": "queued",
-  "idempotency_key": "demo-001"
-}
-```
-
-**Fetch a task:**
-
-```bash
-curl http://127.0.0.1:8000/v1/tasks/<TASK_ID>
-```
-
-## API Endpoints
-
-| Method | Path | Purpose |
-| --- | --- | --- |
-| `GET` | `/health` | Liveness probe |
-| `POST` | `/v1/tasks` | Submit a task (idempotency key optional) |
-| `GET` | `/v1/tasks/{task_id}` | Fetch one task for the caller's tenant |
-| `POST` | `/v1/approvals/{approval_id}/approve` | Approve a pending approval |
-| `GET` | `/metrics` | Prometheus exposition (see `app.observability.metrics`) |
-
-Tenant and actor identity are resolved in `app.auth.dependencies`; send the
-headers required by your authentication setup.
-
-## Tests and Quality Checks
-
-```bash
-pytest                      # all tests (asyncio mode: auto)
-ruff check .                # lint
-ruff format --check .       # formatting check
-mypy app                    # type checks
-```
-
-## Production Deployment
-
-1. Point `DATABASE_URL` at Postgres and run migrations:
-
-   ```bash
-   alembic upgrade head
-   ```
-
-2. Start the API and worker with the production compose file:
-
-   ```bash
-   docker compose -f docker/compose.prod.yml up -d
-   ```
-
-3. Set secrets explicitly (`GITHUB_TOKEN`, provider keys, database password);
-   do not rely on `.env` files inside containers.
-4. Scrape `/metrics`; call `setup_otlp(...)` with the OTLP endpoint when the
-   optional `otel` extra is installed.
-
-## Package Metadata
-
-Keep the package version in `app/__init__.py`:
-
-```python
-__version__ = "1.4.0"
-```
-
-## Roadmap
-
-- Sprint 1 — Local durable runtime MVP
-- Sprint 2 — Leases, retry, recovery
-- Sprint 3 — Manus provider integration
-- Sprint 3.1 — Durable webhook inbox, approvals
-- Sprint 3.2 — Transactional outbox, deterministic replay
-- Sprint 4 — PostgreSQL multi-tenant runtime with RLS
-- Sprint 5 — Observability, evaluation, production hardening
-- Sprint 6 — Horizontal scaling, circuit breakers, multi-provider routing, tenant onboarding
-- Release — Production rollout, SLO/SLA monitoring, continuous evaluation
-# ⚡ FastAPI + React/TypeScript Boilerplate
-
-Production-ready full-stack boilerplate with authentication, PostgreSQL, and Docker support.
-
-## 📦 Tech Stack
-- **Backend:** FastAPI + Python + PostgreSQL + SQLAlchemy
-- **Frontend:** React 18 + TypeScript + Vite
-- **Auth:** JWT Bearer Tokens
-- **Proxy:** Nginx (production)
-- **Containerization:** Docker & Docker Compose
-
-## 🚀 Quick Start
-
-### Option A — Local Development
-```bash
-# Backend
-cd backend
-python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-
-# Frontend (new terminal)
-cd frontend
-cp .env.development .env
-npm install
-npm run dev
-## CI/CD
-
-See [docs/CI_CD.md](docs/CI_CD.md) for full pipeline architecture, branch strategy, review guidelines, and troubleshooting.
-
-### Automated Checks
-
-- **Ruff** — Linting (`ruff check .`) and formatting (`ruff format --check .`)
-- **Pytest** — Automated unit and integration test suite
-- **Coverage** — Test coverage reporting (`pytest --cov`)
-- **Docker Build** — Container image build verification
-- **Bandit** — Python static security analysis
-- **Trivy** — Filesystem and dependency vulnerability scanning (`CRITICAL` and `HIGH` severity)
-- **CodeQL** — Deep semantic code analysis for Python security vulnerabilities
-- **Auto Label** — Automatic PR labeling based on changed file paths
-- **Auto Merge** — Automated squash merge once all required checks pass, reviews are approved, conflicts are resolved, and the `automerge` label is applied
-# 🔍 รายงานตรวจสอบโครงสร้างโปรเจกต์ ZyntroAI
-
-**Repository:** [ZyntroAI/fastapi-python-boilerplate](https://github.com/ZyntroAI/fastapi-python-boilerplate)  
-**Branch:** `main`  
-**ประเภท:** Python / FastAPI / AI Backend  
-**วันที่ตรวจสอบ:** 17 ธันวาคม 2026
-
-## 📋 สรุปผลการตรวจสอบ
-
-ผมตรวจสอบโครงสร้างโฟลเดอร์หลัก ไฟล์เริ่มต้นระบบ การตั้งค่า API ฐานข้อมูล Docker การทดสอบ และ GitHub Actions จาก Repository จริงแล้ว
-
-### 🚨 ข้อสรุปสำคัญ
-
-**โปรเจกต์มีองค์ประกอบของระบบขนาดใหญ่ แต่โครงสร้างปัจจุบันยังไม่พร้อมสำหรับการนำขึ้นใช้งานจริงโดยไม่แก้ไข**
-
-พบปัญหาสำคัญ ได้แก่
-
-- มีจุดเริ่มต้น FastAPI หลายแห่ง
-- โครงสร้าง Backend ซ้ำซ้อน
-- มีข้อผิดพลาดที่ทำให้ระบบเริ่มทำงานไม่ได้
-- การตั้งค่าระหว่างโมดูลไม่ตรงกัน
-- มีไฟล์สภาพแวดล้อมที่ต้องตรวจสอบความปลอดภัย
-- มี GitHub Actions หลายชุดที่ควรจัดระเบียบใหม่
-
-ข้อสรุปนี้มาจากการตรวจสอบโครงสร้างและการอ่านโค้ดบางส่วน ยังไม่ได้รันการทดสอบทั้งหมดของ Repository
+1. Modular architecture — Separate application responsibilities.
+2. Single source of truth — Runtime owns task execution state.
+3. Idempotency — Prevent duplicate task execution.
+4. Reliability — Lease-based workers and bounded retries.
+5. Tenant isolation — Separate tenant data and authorization.
+6. Security by design — Validate configuration and protect secrets.
+7. Observability — Logs, metrics, traces, and execution journals.
+8. Automated quality gates — Validate changes before deployment.
 
 ---
 
-# 1. วิเคราะห์โครงสร้างโปรเจกต์
+# 4. Technology Stack
 
-## 1.1 โครงสร้างหลักที่พบ
-
-| โฟลเดอร์ | หน้าที่ที่คาดหมาย | ผลตรวจสอบ |
-|---|---|---|
-| `app/` | ระบบ FastAPI หลัก | ⚠️ มีโมดูลจำนวนมาก |
-| `backend/` | ระบบ Backend อีกชุด | ⚠️ ซ้ำซ้อนกับ app |
-| `src/` | ซอร์สโค้ดและส่วนประกอบ | ⚠️ มี app อีกชุด |
-| `frontend/` | ส่วนติดต่อผู้ใช้งาน | ✅ มีโครงสร้างแยก |
-| `tests/` | ทดสอบระบบ | ✅ มีชุดทดสอบหลายประเภท |
-| `alembic/` | จัดการการเปลี่ยนแปลงฐานข้อมูล | ✅ มีอยู่ |
-| `config/` | การตั้งค่าระบบ | ⚠️ ต้องตรวจสอบความซ้ำซ้อน |
-| `docker/` | การทำงานผ่าน Container | ✅ มีอยู่ |
-| `k8s/` | การติดตั้งบน Kubernetes | ✅ มีอยู่ |
-| `.github/` | ระบบอัตโนมัติบน GitHub | ⚠️ มี Workflow หลายชุด |
-| `docs/` | เอกสารประกอบ | ✅ มีอยู่ |
-
-ข้อมูลจากโครงสร้าง Repository ที่ตรวจสอบโดยตรง [1]()[2]()[3]()[4]()
-
-### 🔴 ปัญหา: โครงสร้าง Backend ซ้ำซ้อน
-
-พบตำแหน่งที่เกี่ยวข้องกับแอปพลิเคชัน เช่น
-
-```text
-main.py
-app/main.py
-backend/app/main.py
-src/app/
-```
-
-จุดนี้สำคัญมาก เพราะผู้พัฒนาอาจไม่ทราบว่าไฟล์ไหนเป็นจุดเริ่มต้นระบบจริง
-
-**คำแนะนำ:** เลือก FastAPI Application หลักเพียงชุดเดียว แล้วกำหนดหน้าที่ของโมดูลอื่นให้ชัดเจน
+| Layer | Technology |
+|---|---|
+| Backend | Python 3.12+, FastAPI |
+| Frontend | React 18, TypeScript |
+| Build Tool | Vite |
+| UI Components | ShadCN UI |
+| Styling | Tailwind CSS |
+| Database | PostgreSQL 14+ |
+| ORM | SQLAlchemy |
+| Migration | Alembic |
+| Authentication | JWT |
+| Validation | Pydantic |
+| Configuration | Pydantic Settings |
+| Testing | Pytest |
+| Linting | Ruff |
+| Type Checking | Mypy |
+| Security | Bandit, CodeQL |
+| Container | Docker |
+| Orchestration | Kubernetes |
+| CI/CD | GitHub Actions |
+| Monitoring | Prometheus |
+| Optional Cache | Redis |
+| Optional Telemetry | OpenTelemetry |
 
 ---
 
-# 2. ตรวจสอบจุดเริ่มต้นระบบ FastAPI
+# 5. Project Structure
 
-## 🔴 Critical: พบข้อผิดพลาดใน API Router
-
-ไฟล์ที่เกี่ยวข้อง:
-
-`app/api/v1/api.py`
-
-พบโค้ดลักษณะนี้:
-
-```python
-from fastapi import APIRouter
-
-from app.api.v1.endpoints import auth, users
-from app.api.v1.endpoints import auth, items, users
-
-api_router.include_router(items.router)
-
-api_router = APIRouter()
-```
-
-### ปัญหา
-
-มีการเรียกใช้ `api_router` ก่อนประกาศตัวแปร
-
-จึงมีโอกาสเกิดข้อผิดพลาด:
-
-```text
-NameError: name 'api_router' is not defined
-```
-
-นี่เป็นข้อผิดพลาดที่ยืนยันได้จากลำดับคำสั่งในไฟล์ [5]()
-
-### ✅ วิธีแก้ไขที่แนะนำ
-
-```python
-from fastapi import APIRouter
-
-from app.api.v1.endpoints import auth, items, users
-
-api_router = APIRouter()
-
-api_router.include_router(
-    auth.router,
-    prefix="/auth",
-    tags=["Authentication"],
-)
-
-api_router.include_router(
-    users.router,
-    prefix="/users",
-    tags=["Users"],
-)
-
-api_router.include_router(
-    items.router,
-    prefix="/items",
-    tags=["Items"],
-)
-```
-
-ตัวอย่างนี้เป็นแนวทางแก้ไขที่ต้องตรวจสอบเส้นทางภายใน `items.router` ก่อนนำไปใช้ เพื่อไม่ให้เกิดเส้นทางซ้ำ
-
----
-
-# 3. ตรวจสอบระบบ Configuration
-
-## 🔴 Critical: ชื่อตัวแปรการตั้งค่าไม่สอดคล้องกัน
-
-ตรวจสอบไฟล์:
-
-- `app/config.py`
-- `app/main.py`
-- `app/lifespan.py`
-- `app/db/session.py`
-
-พบข้อขัดแย้งดังนี้
-
-| จุดเรียกใช้งาน | สิ่งที่พบ | ปัญหา |
-|---|---|---|
-| `app/main.py` | `settings.is_production` | ไม่มีใน Settings ที่อ่าน |
-| `app/lifespan.py` | `settings.redis_url` | ไม่มีใน Settings ที่อ่าน |
-| `app/lifespan.py` | `settings.anthropic_api_key` | ไม่มีใน Settings ที่อ่าน |
-| `app/lifespan.py` | `settings.anthropic_timeout_seconds` | ไม่มีใน Settings ที่อ่าน |
-| `app/db/session.py` | `settings.database_url` | Settings ประกาศ `DATABASE_URL` |
-| `app/db/session.py` | `settings.db_pool_pre_ping` | ไม่มีใน Settings ที่อ่าน |
-
-นี่เป็นปัญหาระดับโครงสร้าง ไม่ใช่เพียงเรื่องการจัดรูปแบบโค้ด [6]()[7]()[8]()[9]()
-
-### แนวทางแก้ไข
-
-ผมแนะนำให้สร้างมาตรฐาน Configuration เพียงชุดเดียว เช่น
-
-```python
-from pydantic import SecretStr
-from pydantic_settings import BaseSettings
-
-
-class Settings(BaseSettings):
-    environment: str = "local"
-
-    database_url: str
-    secret_key: SecretStr
-
-    redis_url: str | None = None
-    anthropic_api_key: SecretStr | None = None
-
-    anthropic_timeout_seconds: float = 30.0
-
-    db_pool_size: int = 20
-    db_max_overflow: int = 10
-    db_pool_timeout: int = 30
-    db_pool_recycle: int = 3600
-    db_pool_pre_ping: bool = True
-
-    @property
-    def is_production(self) -> bool:
-        return self.environment == "production"
-```
-
-**สำคัญ:** ต้องปรับชื่อที่เรียกใช้ในโมดูลต่าง ๆ ให้ตรงกันทั้งหมด ไม่ควรเปลี่ยนเฉพาะไฟล์ Configuration
-
----
-
-# 4. ตรวจสอบระบบ Backend
-
-พบว่ามี Backend อย่างน้อยสองชุดที่สร้าง FastAPI Application แยกจากกัน
-
-### ชุดที่ 1
-
-`app/main.py`
-
-มีการประกอบระบบผ่าน:
-
-- `create_app()`
-- ระบบจัดการอายุการทำงานของแอป
-- API Router
-- CORS
-- Exception Handler
-- Health Check
-
-โดยรวมเป็นแนวทางการออกแบบที่ดี [6]()
-
-### ชุดที่ 2
-
-`backend/app/main.py`
-
-มีการสร้าง:
-
-```python
-app = FastAPI()
-```
-
-พร้อมการตั้งค่า Sentry และระบบบันทึกการทำงาน [10]()
-
-### ⚠️ ความเสี่ยง
-
-การมีแอปสองชุดไม่ใช่ข้อผิดพลาดเสมอไป หากตั้งใจทำหลายบริการ
-
-แต่ถ้าเป็นบริการเดียวกัน จะทำให้:
-
-1. การตั้งค่าระบบไม่ตรงกัน
-2. การทดสอบครอบคลุมผิดแอป
-3. การติดตั้งใช้งานเลือกไฟล์ผิด
-4. การแก้ไขระบบต้องแก้หลายตำแหน่ง
-
-**คำแนะนำ:** ใช้ `app/main.py` เป็นจุดเริ่มต้นหลักตาม Dockerfile ปัจจุบัน และพิจารณาย้ายส่วน Observability จาก Backend อีกชุดเข้ามาอย่างเป็นระบบ
-
----
-
-# 5. ตรวจสอบ Docker และฐานข้อมูล
-
-## 🟠 สิ่งที่ทำได้ดี
-
-Dockerfile ใช้:
-
-```dockerfile
-FROM python:3.12-slim
-```
-
-และกำหนดคำสั่งเริ่มต้นเป็น:
-
-```dockerfile
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
-```
-
-จึงสอดคล้องกับการเลือก `app/main.py` เป็นจุดเริ่มต้นหลัก [11]()
-
-## 🔴 ปัญหาที่ควรแก้
-
-ใน `docker-compose.yml` มีการตั้งค่า `SECRET_KEY` เป็นค่าตัวอย่างที่มีความยาวไม่ถึง 32 ตัวอักษร ขณะที่ `app/config.py` กำหนดความยาวขั้นต่ำไว้ 32 ตัวอักษร
-
-จึงมีความเสี่ยงที่ระบบจะตรวจสอบการตั้งค่าไม่ผ่าน
-
-นอกจากนี้ยังพบ:
-
-- รหัสผ่านฐานข้อมูลตัวอย่าง
-- การใช้ `--reload` ในคำสั่งเริ่มระบบ
-- การเปิดพอร์ตฐานข้อมูลออกมาที่เครื่อง Host
-- การใช้ Volume เชื่อมซอร์สโค้ดเข้า Container
-
-การตั้งค่าเหล่านี้เหมาะกับการพัฒนาในเครื่องมากกว่าระบบ Production [12]()[7]()
-
-### คำแนะนำ
-
-ควรแยกเป็น:
-
-- `compose.yaml` สำหรับโครงสร้างพื้นฐานร่วม
-- `compose.dev.yaml` สำหรับการพัฒนา
-- `compose.prod.yaml` สำหรับระบบใช้งานจริง
-
-โดยให้ระบบ Production รับรหัสผ่านและกุญแจลับผ่านระบบจัดการ Secrets
-
----
-
-# 6. ตรวจสอบความปลอดภัย
-
-## 🔴 Priority 0: ไฟล์สภาพแวดล้อม
-
-พบไฟล์ที่ต้องตรวจสอบ ได้แก่
-
-- `.env`
-- `.env.local`
-- `.env.test`
-- `frontend/.env`
-- `frontend/.env.production`
-
-ไฟล์เหล่านี้ปรากฏในรายการไฟล์ของ Repository [1]()[13]()[14]()
-
-**ผมยังไม่ได้ยืนยันว่าภายในมีรหัสผ่านหรือกุญแจ API จริงหรือไม่**
-
-อย่างไรก็ตาม ควรดำเนินการดังนี้:
-
-1. ตรวจสอบว่ามีข้อมูลลับจริงหรือไม่
-2. หากพบข้อมูลลับ ให้ยกเลิกและออกกุญแจใหม่
-3. ลบข้อมูลลับออกจากไฟล์ที่ติดตามด้วย Git
-4. ตรวจสอบประวัติ Commit
-5. ใช้ GitHub Secrets สำหรับระบบอัตโนมัติ
-6. เปิด Secret Scanning และตรวจสอบผล
-
-การเพิ่ม `.env` ใน `.gitignore` ไม่ได้ลบไฟล์ที่เคยถูกบันทึกในประวัติ Git แล้ว
-
----
-
-# 7. ตรวจสอบระบบทดสอบ
-
-พบไฟล์ทดสอบหลายกลุ่ม ได้แก่
-
-- `tests/unit/`
-- `tests/api/`
-- `tests/e2e/`
-- `tests/security/`
-- `backend/tests/`
-- `app/tests/`
-
-รวมถึงไฟล์สำหรับทดสอบ Authentication, Rate Limiting, AI Agent และบริการอื่น ๆ [15]()[16]()[3]()
-
-### ✅ ข้อดี
-
-มีการเตรียมโครงสร้างรองรับการทดสอบหลายระดับ
-
-### ⚠️ สิ่งที่ต้องแก้
-
-ไฟล์ `pyproject.toml` กำหนด:
-
-```toml
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-```
-
-จึงควรตรวจสอบว่าการทดสอบภายใต้ `app/tests/` และ `backend/tests/` ถูกเรียกใช้งานครบตามที่ต้องการหรือไม่ [17]()
-
-### แนวทางที่แนะนำ
-
-จัดชุดทดสอบให้ชัดเจน:
-
-- `tests/unit/` ทดสอบฟังก์ชัน
-- `tests/integration/` ทดสอบการเชื่อมต่อบริการ
-- `tests/api/` ทดสอบ API
-- `tests/security/` ทดสอบเงื่อนไขด้านความปลอดภัย
-- `tests/e2e/` ทดสอบการทำงานตั้งแต่ต้นจนจบ
-
----
-
-# 8. ตรวจสอบ GitHub Actions
-
-พบ Workflow หลายชุด เช่น
-
-- `ci.yml`
-- `ci_v2.yml`
-- `codeql.yml`
-- `codeql-analysis.yml`
-- `codeql-analysis_v2.yml`
-- `test.yml`
-- `test_v2.yml`
-- `deploy.yml`
-- `deploy-production.yml`
-
-การมีหลายไฟล์ไม่ได้หมายความว่าผิด แต่ควรตรวจสอบว่ามีหน้าที่ซ้ำกันหรือไม่ [18]()[19]()
-
-## 🔴 พบปัญหาความเข้ากันได้ของ Python
-
-ใน `pyproject.toml` กำหนด:
-
-```toml
-requires-python = ">=3.12"
-```
-
-แต่ Workflow `ci.yml` ทดสอบ:
-
-```yaml
-python-version: ["3.11", "3.12", "3.13"]
-```
-
-Python 3.11 จึงไม่ตรงกับเวอร์ชันขั้นต่ำที่โปรเจกต์ประกาศรองรับ [17]()[20]()
-
-### แนวทางแก้ไข
-
-ปรับรายการเวอร์ชันที่ทดสอบให้ตรงกับนโยบายการรองรับ Python ของโปรเจกต์
-
-และรวมการตรวจสอบหลักให้เป็นระบบเดียว ได้แก่:
-
-1. Ruff ตรวจสอบรูปแบบและข้อผิดพลาดของโค้ด
-2. Mypy ตรวจสอบชนิดข้อมูล
-3. Pytest ทดสอบการทำงาน
-4. CodeQL ตรวจสอบปัญหาตามกฎ
-5. Dependency Review ตรวจสอบแพ็กเกจ
-6. Docker Build ตรวจสอบการสร้าง Container
-
----
-
-# 9. โครงสร้างโปรเจกต์ที่ผมแนะนำ
-
-สำหรับ ZyntroAI ผมแนะนำให้กำหนดโครงสร้างเป้าหมายดังนี้
+The following is the recommended logical structure. Individual directories and modules should be aligned with the actual implementation before being treated as existing components.
 
 ```text
 fastapi-python-boilerplate/
 │
 ├── app/
 │   ├── main.py
+│   │
 │   ├── core/
 │   │   ├── config.py
 │   │   ├── security.py
@@ -677,12 +210,23 @@ fastapi-python-boilerplate/
 │   │       ├── router.py
 │   │       └── endpoints/
 │   │
+│   ├── auth/
+│   ├── db/
 │   ├── models/
 │   ├── schemas/
-│   ├── services/
 │   ├── repositories/
-│   ├── db/
-│   ├── middleware/
+│   ├── services/
+│   │
+│   ├── engine/
+│   │   ├── state_machine.py
+│   │   ├── repository.py
+│   │   ├── task_service.py
+│   │   └── outbox.py
+│   │
+│   ├── worker/
+│   ├── adapters/
+│   ├── gateway/
+│   ├── observability/
 │   │
 │   └── ai/
 │       ├── agents/
@@ -690,9 +234,18 @@ fastapi-python-boilerplate/
 │       ├── tools/
 │       └── workflows/
 │
+├── backend/
+│
 ├── frontend/
-│   ├── src/
-│   └── package.json
+│   └── src/
+│       ├── components/
+│       │   └── ui/
+│       ├── lib/
+│       │   ├── layout/
+│       │   └── utils.ts
+│       └── pages/
+│           ├── Dashboard.tsx
+│           └── ItemsPage.tsx
 │
 ├── tests/
 │   ├── unit/
@@ -702,60 +255,845 @@ fastapi-python-boilerplate/
 │   └── e2e/
 │
 ├── alembic/
+├── migrations/
 ├── docker/
 ├── k8s/
 ├── scripts/
+├── config/
 ├── docs/
 │
 ├── .github/
-│   └── workflows/
+│   ├── workflows/
+│   ├── ISSUE_TEMPLATE/
+│   └── PULL_REQUEST_TEMPLATE.md
 │
-├── pyproject.toml
-├── requirements.txt
+├── .env.example
+├── .gitignore
 ├── Dockerfile
 ├── compose.yaml
-├── .env.example
+├── pyproject.toml
+├── requirements.txt
 └── README.md
 ```
 
-นี่เป็น **โครงสร้างเป้าหมายที่เสนอ** ไม่ใช่โครงสร้างที่ Repository มีครบในปัจจุบัน
-
-การย้ายไฟล์ต้องตรวจสอบการอ้างอิงระหว่างโมดูลก่อน ไม่ควรย้ายทั้งหมดพร้อมกัน เพราะเสี่ยงทำให้บริการเดิมใช้งานไม่ได้
+**Note:** Avoid maintaining multiple independent FastAPI entry points unless they represent intentionally separate services.
 
 ---
 
-# 10. แผนแก้ไขเรียงตามความสำคัญ
+# 6. Requirements
 
-| ลำดับ | งาน | ความสำคัญ |
+## Backend
+
+- Python 3.12 or newer.
+- PostgreSQL 14 or newer for production.
+- Redis (optional).
+- Docker and Docker Compose.
+- Git.
+
+## Frontend
+
+- Node.js 20 or newer.
+- npm.
+- React 18.
+- TypeScript.
+
+## Recommended Development Environment
+
+- Visual Studio Code.
+- Python extension.
+- Pylance.
+- Docker extension.
+- GitHub Actions extension.
+
+---
+
+# 7. Installation
+
+## 7.1 Clone Repository
+
+```bash
+git clone https://github.com/ZyntroAI/fastapi-python-boilerplate.git
+
+cd fastapi-python-boilerplate
+```
+
+## 7.2 Backend Setup
+
+```bash
+python -m venv .venv
+```
+
+Activate virtual environment.
+
+Linux / macOS:
+
+```bash
+source .venv/bin/activate
+```
+
+Windows PowerShell:
+
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+Install dependencies:
+
+```bash
+pip install --upgrade pip
+
+pip install -e ".[dev,otel]"
+```
+
+If the repository uses `requirements.txt` instead:
+
+```bash
+pip install -r requirements.txt
+```
+
+## 7.3 Frontend Setup
+
+```bash
+cd frontend
+
+npm install
+
+npm run dev
+```
+
+---
+
+# 8. Configuration
+
+Application settings should be managed through environment variables and Pydantic Settings.
+
+Create a local environment file using the repository's example template:
+
+```bash
+cp .env.example .env
+```
+
+Example configuration:
+
+```dotenv
+ENV=development
+
+DATABASE_URL=postgresql+psycopg://app:password@localhost:5432/zyntroai
+
+SECRET_KEY=replace-with-a-secure-random-secret
+
+REDIS_URL=redis://localhost:6379/0
+
+WORKER_ID=worker-local
+
+WORKER_CONCURRENCY=4
+
+LEASE_SECONDS=60
+
+HEARTBEAT_SECONDS=15
+
+MAX_ATTEMPTS=5
+
+TASK_TIMEOUT_SECONDS=120
+
+GITHUB_TOKEN=
+
+MANUS_WEBHOOK=
+
+MANUS_SECRET=
+```
+
+## Configuration Principles
+
+- Never commit real secrets.
+- Use `.env.example` for documentation.
+- Validate required environment variables during startup.
+- Use GitHub Secrets for CI/CD.
+- Use Kubernetes Secrets or an approved secret manager for production.
+- Reject insecure defaults in production.
+
+**Important:** Example credentials are placeholders and must be replaced. Configuration variable names must match the actual Settings implementation.
+
+---
+
+# 9. Running the Application
+
+## 9.1 Start Backend
+
+```bash
+uvicorn app.main:app \
+  --host 127.0.0.1 \
+  --port 8000 \
+  --reload
+```
+
+## 9.2 Start Frontend
+
+```bash
+cd frontend
+
+npm run dev
+```
+
+## 9.3 Start Worker
+
+If the durable runtime worker is implemented:
+
+```bash
+python -m app.worker
+```
+
+## Local URLs
+
+| Service | URL |
+|---|---|
+| Backend API | http://127.0.0.1:8000 |
+| Swagger UI | http://127.0.0.1:8000/docs |
+| ReDoc | http://127.0.0.1:8000/redoc |
+| Frontend | http://localhost:5173 |
+| Prometheus Metrics | http://127.0.0.1:8000/metrics |
+
+---
+
+# 10. API Documentation
+
+FastAPI automatically generates OpenAPI documentation.
+
+| Method | Endpoint | Description |
 |---|---|---|
-| 1 | ตรวจสอบไฟล์ข้อมูลลับที่ติดตามด้วย Git | 🔴 วิกฤต |
-| 2 | แก้ `app/api/v1/api.py` | 🔴 วิกฤต |
-| 3 | แก้ความไม่ตรงกันของ Settings | 🔴 วิกฤต |
-| 4 | ยืนยันจุดเริ่มต้น FastAPI หลัก | 🔴 สูง |
-| 5 | แก้การตั้งค่า Docker Compose | 🔴 สูง |
-| 6 | รวมและจัดระเบียบ Backend | 🟠 สูง |
-| 7 | จัดโครงสร้าง Tests | 🟠 กลาง |
-| 8 | รวม GitHub Actions ที่ซ้ำซ้อน | 🟠 กลาง |
-| 9 | เพิ่มการตรวจสอบ Code Coverage | 🟡 กลาง |
-| 10 | ปรับเอกสารและคู่มือติดตั้ง | 🟡 กลาง |
+| GET | `/health` | Health check |
+| POST | `/v1/tasks` | Submit agent task |
+| GET | `/v1/tasks/{task_id}` | Retrieve task |
+| POST | `/v1/approvals/{approval_id}/approve` | Approve task |
+| GET | `/metrics` | Prometheus metrics |
 
-## 🏁 ข้อสรุป
+The endpoints above describe the intended runtime API contract. Availability depends on the current router implementation.
 
-**ZyntroAI มีโครงสร้างพื้นฐานหลายส่วนที่ดี แต่ปัญหาหลักคือความไม่สอดคล้องกันระหว่างโมดูล**
+## Example: Submit Agent Task
 
-สิ่งที่ควรทำก่อนคือทำให้แอปหลักเริ่มทำงานได้อย่างถูกต้อง ปรับการตั้งค่าให้ตรงกัน และตรวจสอบความปลอดภัยของ Repository
+```bash
+curl -X POST http://127.0.0.1:8000/v1/tasks \
+  -H "Content-Type: application/json" \
+  -d '{
+    "tool_name": "github",
+    "arguments": {
+      "method": "GET",
+      "path": "/repos"
+    },
+    "idempotency_key": "demo-001",
+    "max_attempts": 3
+  }'
+```
 
-### สถานะการตรวจสอบ
+Example response:
 
-✅ ตรวจสอบโครงสร้างหลัก  
-✅ ตรวจสอบ FastAPI Entry Points  
-✅ ตรวจสอบ API Router  
-✅ ตรวจสอบ Configuration และฐานข้อมูล  
-✅ ตรวจสอบ Docker  
-✅ ตรวจสอบโครงสร้าง Tests  
-✅ ตรวจสอบ GitHub Actions บางส่วน  
-⚠️ ยังไม่ได้รัน Test Suite ทั้งหมด  
-⚠️ ยังไม่ได้ตรวจสอบซอร์สโค้ดทุกไฟล์  
-⚠️ ยังไม่ได้ยืนยันผล Code Coverage หรือสถานะ Workflow ที่รันจริง  
+```json
+{
+  "task_id": "example-task-id",
+  "status": "queued",
+  "idempotency_key": "demo-001"
+}
+```
 
-**คำแนะนำสุดท้าย:** เริ่มแก้เฉพาะปัญหาวิกฤตโดยแยกเป็น Pull Request ขนาดเล็ก ตรวจสอบผลทดสอบแต่ละชุดก่อนรวมโค้ด แล้วจึงดำเนินการปรับโครงสร้างครั้งใหญ่ครับ
+---
+
+# 11. ZyntroAI Manus — Durable Multi-Tenant Agent Runtime
+
+The Manus Runtime extends the backend architecture with durable AI task orchestration.
+
+## Core Components
+
+| Module | Responsibility |
+|---|---|
+| Task Service | Task creation and idempotency |
+| State Machine | Task lifecycle transitions |
+| Repository | Persistence and lease validation |
+| Worker Engine | Background task execution |
+| Transactional Outbox | Reliable event delivery |
+| Approval Flow | Human approval |
+| Tool Adapters | External integrations |
+| Gateway Registry | Tool discovery |
+| Observability | Metrics and telemetry |
+
+## Execution Architecture
+
+```text
+Client Request
+      |
+      v
+Authentication
+      |
+      v
+Tenant Resolution
+      |
+      v
+Task Submission
+      |
+      v
+Idempotency Check
+      |
+      v
+Task Queue
+      |
+      v
+Worker Lease
+      |
+      v
+Planner
+      |
+      v
+Skill / Tool Executor
+      |
+      v
+Validation
+      |
+      +------> Retry / Recovery
+      |
+      v
+Transactional Outbox
+      |
+      v
+Execution Journal
+      |
+      v
+Completed / Failed
+```
+
+## Task Lifecycle
+
+```text
+QUEUED
+   |
+   v
+RUNNING
+   |
+   +----> RETRYING
+   |         |
+   |         v
+   |       RUNNING
+   |
+   +----> WAITING_APPROVAL
+   |         |
+   |         v
+   |       RUNNING
+   |
+   +----> COMPLETED
+   |
+   +----> FAILED
+```
+
+## Reliability Features
+
+- Lease-based worker ownership.
+- Heartbeat and lease renewal.
+- Bounded retry attempts.
+- Exponential backoff.
+- Task timeout enforcement.
+- Idempotent submission.
+- Transactional event processing.
+- Dead-letter handling.
+- Deterministic event replay.
+- Multi-tenant data isolation.
+
+## Multi-Tenant Security
+
+Production deployments should enforce tenant isolation at multiple levels:
+
+1. Authentication and authorization.
+2. Tenant-scoped database queries.
+3. PostgreSQL Row-Level Security.
+4. Tenant-aware worker execution.
+5. Audit logging.
+6. Restricted tool permissions.
+
+---
+
+# 12. Frontend Development
+
+The frontend uses React and TypeScript.
+
+## UI Architecture
+
+- React components.
+- ShadCN UI components.
+- Tailwind CSS.
+- Vite development server.
+- Shared layout components.
+- Reusable utility functions.
+
+## Example Structure
+
+```text
+frontend/src/
+│
+├── components/
+│   └── ui/
+│
+├── lib/
+│   ├── layout/
+│   │   └── MainLayout.tsx
+│   └── utils.ts
+│
+└── pages/
+    ├── Dashboard.tsx
+    └── ItemsPage.tsx
+```
+
+## Development Commands
+
+```bash
+npm install
+
+npm run dev
+
+npm run build
+
+npm run lint
+
+npx tsc --noEmit
+```
+
+Run only scripts that are defined in `frontend/package.json`.
+
+---
+
+# 13. Database and Migrations
+
+PostgreSQL is the recommended production database.
+
+The project uses SQLAlchemy for ORM and Alembic for schema migrations.
+
+## Run Migrations
+
+```bash
+alembic upgrade head
+```
+
+## Create Migration
+
+```bash
+alembic revision --autogenerate -m "add task tables"
+```
+
+## Rollback
+
+```bash
+alembic downgrade -1
+```
+
+Production migrations should be reviewed before deployment.
+
+SQLite may be used for local experimentation where supported, but production runtime deployments should use PostgreSQL.
+
+---
+
+# 14. Docker Deployment
+
+## Build Image
+
+```bash
+docker build -t zyntroai-fastapi:latest .
+```
+
+## Run Container
+
+```bash
+docker run --rm \
+  -p 8000:8000 \
+  --env-file .env \
+  zyntroai-fastapi:latest
+```
+
+## Docker Compose
+
+Development:
+
+```bash
+docker compose up --build
+```
+
+Production:
+
+```bash
+docker compose -f docker/compose.prod.yml up -d
+```
+
+Use the Compose files that actually exist in the repository.
+
+## Production Requirements
+
+- Non-root container user.
+- Pinned dependencies.
+- Health checks.
+- No development reload mode.
+- Externalized secrets.
+- Persistent database storage.
+- Resource limits.
+- Container vulnerability scanning.
+
+---
+
+# 15. CI/CD and DevSecOps
+
+GitHub Actions provides automated validation for repository changes.
+
+See:
+
+[docs/CI_CD.md](docs/CI_CD.md)
+
+## Automated Quality Gates
+
+| Workflow | Responsibility |
+|---|---|
+| CI | Main integration pipeline |
+| Python Matrix | Python compatibility |
+| Lint | Ruff linting |
+| Type Check | Mypy |
+| Test | Pytest |
+| Coverage | Test coverage |
+| CodeQL | Static security analysis |
+| Secret Scan | Secret detection |
+| Dependency Review | Dependency risk analysis |
+| Docker Build | Container build verification |
+| Docker Scan | Container vulnerability scanning |
+| Image Attestation | Artifact provenance |
+| Deploy Dev | Development deployment |
+| Deploy UAT | UAT deployment |
+| Release | Versioned release |
+
+The table represents the recommended workflow responsibilities. Actual workflow availability and filenames should be verified in `.github/workflows/`.
+
+## CI/CD Principles
+
+1. Run checks before merging.
+2. Require successful tests.
+3. Scan dependencies and source code.
+4. Apply least-privilege workflow permissions.
+5. Protect production environments.
+6. Separate development, UAT, and production.
+7. Generate and verify build provenance.
+8. Keep deployment credentials outside source code.
+
+## Branch Strategy
+
+```text
+main
+ |
+ +---- develop
+          |
+          +---- feature/*
+          |
+          +---- fix/*
+          |
+          +---- security/*
+```
+
+Recommended policies:
+
+- `main`: Production-ready code.
+- `develop`: Integration branch.
+- `feature/*`: New functionality.
+- `fix/*`: Bug fixes.
+- `security/*`: Security patches.
+
+---
+
+# 16. Testing and Quality
+
+## Python Testing
+
+```bash
+pytest
+```
+
+## Coverage
+
+```bash
+pytest --cov=app --cov-report=term-missing
+```
+
+## Ruff
+
+```bash
+ruff check .
+
+ruff format --check .
+```
+
+## Mypy
+
+```bash
+mypy app
+```
+
+## Security Analysis
+
+```bash
+bandit -r app
+
+pip-audit
+```
+
+## Frontend Validation
+
+```bash
+cd frontend
+
+npx tsc --noEmit
+
+npm run lint
+
+npm run build
+```
+
+## Quality Requirements
+
+- Tests must pass before merging.
+- New features should include tests.
+- Security-sensitive code must receive review.
+- Type checking should be enabled.
+- Dependencies should be reviewed.
+- Test failures must not be hidden or ignored.
+
+---
+
+# 17. Security
+
+Security is a core engineering requirement.
+
+## Security Controls
+
+| Area | Recommended Control |
+|---|---|
+| Authentication | JWT validation |
+| Authorization | Role and tenant-based access |
+| Secrets | GitHub Secrets / Secret Manager |
+| Database | PostgreSQL RLS |
+| Dependencies | Dependabot / pip-audit |
+| Static Analysis | CodeQL / Bandit |
+| Container | Trivy |
+| CI/CD | Least-privilege permissions |
+| API | Input validation and rate limiting |
+| Audit | Structured security logs |
+
+## Security Policy
+
+Please report vulnerabilities responsibly.
+
+See:
+
+- [SECURITY.md](SECURITY.md)
+- [GitHub Security Advisories](https://github.com/ZyntroAI/fastapi-python-boilerplate/security/advisories)
+
+Never commit:
+
+- API keys.
+- JWT secrets.
+- Database passwords.
+- Provider credentials.
+- Production environment files.
+
+---
+
+# 18. Monitoring and Observability
+
+The platform is designed to support application monitoring and AI execution observability.
+
+## Metrics
+
+Recommended metrics include:
+
+- HTTP request count.
+- API request latency.
+- Task queue depth.
+- Task execution duration.
+- Task retry count.
+- Worker heartbeat.
+- Lease expiration.
+- Outbox processing failures.
+- Provider error rate.
+- Approval waiting time.
+
+## Observability Stack
+
+```text
+FastAPI
+   |
+   +---- Structured Logs
+   |
+   +---- Prometheus Metrics
+   |
+   +---- OpenTelemetry
+   |
+   +---- Execution Journal
+   |
+   +---- Error Monitoring
+```
+
+OpenTelemetry integration is optional and requires the corresponding dependencies and exporter configuration.
+
+---
+
+# 19. Development Guidelines
+
+All contributors and AI coding agents should follow these principles.
+
+## Code Quality
+
+- Follow Python PEP 8.
+- Use type hints.
+- Prefer small, reusable modules.
+- Avoid unnecessary duplicated logic.
+- Keep configuration centralized.
+- Use asynchronous operations appropriately.
+- Validate all external inputs.
+
+## Architecture
+
+- Preserve existing working architecture.
+- Avoid creating duplicate application entry points.
+- Keep API, service, repository, and database responsibilities separate.
+- Use migrations for database schema changes.
+- Keep tenant boundaries explicit.
+
+## Pull Requests
+
+Every pull request should include:
+
+1. Description of changes.
+2. Reason for the changes.
+3. Files affected.
+4. Tests added or updated.
+5. Security implications.
+6. Deployment considerations.
+
+## AI Coding Agent Instructions
+
+Before modifying the repository, AI agents should:
+
+1. Read `README.md`.
+2. Read `pyproject.toml`.
+3. Inspect the existing project structure.
+4. Identify the actual FastAPI entry point.
+5. Review relevant tests.
+6. Check existing GitHub Actions workflows.
+7. Preserve existing functionality.
+8. Implement the smallest safe change.
+9. Run relevant validation commands.
+10. Report test results accurately.
+
+Do not claim tests passed unless they have actually been executed successfully.
+
+---
+
+# 20. Roadmap
+
+| Phase | Objective | Status |
+|---|---|---|
+| Phase 1 | FastAPI Boilerplate | Foundation |
+| Phase 2 | Authentication and Database | Development |
+| Phase 3 | React and TypeScript Frontend | Development |
+| Phase 4 | Docker and Containerization | Development |
+| Phase 5 | CI/CD Automation | Development |
+| Phase 6 | Security Hardening | In Progress |
+| Phase 7 | Durable Agent Runtime | Planned / Integration |
+| Phase 8 | Multi-Tenant Isolation | Planned / Integration |
+| Phase 9 | Observability and Evaluation | Planned |
+| Phase 10 | Kubernetes Production Deployment | Planned |
+
+Roadmap statuses should be updated to reflect verified implementation and release evidence.
+
+---
+
+# 21. Contributing
+
+Contributions are welcome.
+
+Before submitting changes:
+
+```bash
+git checkout develop
+
+git pull origin develop
+
+git checkout -b feature/your-feature
+```
+
+Run validation:
+
+```bash
+ruff check .
+
+ruff format --check .
+
+pytest
+
+mypy app
+```
+
+Submit a Pull Request against the appropriate integration branch.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for additional guidelines.
+
+---
+
+# 22. License
+
+This project is maintained by **ZyntroAI**.
+
+See the [LICENSE](LICENSE) file for licensing information.
+
+---
+
+# 23. Project Links
+
+| Resource | Link |
+|---|---|
+| GitHub Repository | https://github.com/ZyntroAI/fastapi-python-boilerplate |
+| Issues | https://github.com/ZyntroAI/fastapi-python-boilerplate/issues |
+| Pull Requests | https://github.com/ZyntroAI/fastapi-python-boilerplate/pulls |
+| Security | https://github.com/ZyntroAI/fastapi-python-boilerplate/security |
+| Actions | https://github.com/ZyntroAI/fastapi-python-boilerplate/actions |
+
+---
+
+<p align="center">
+
+**Built with engineering principles by ZyntroAI**
+
+*Modular Architecture · Durable AI Runtime · Security · Automation · Scalability*
+
+</p>
+
+### รายการที่ควรตรวจสอบก่อน Commit
+
+README นี้เป็นเอกสารเป้าหมายที่จัดระเบียบใหม่ โดยมีบางส่วนที่ต้องตรวจสอบกับไฟล์จริงก่อนเผยแพร่
+
+| รายการ              | ไฟล์ที่ต้องตรวจสอบ                    |
+| ------------------- | ------------------------------------- |
+| FastAPI Entry Point | app/main.py                           |
+| Configuration       | app/config.py หรือ app/core/config.py |
+| Python Version      | pyproject.toml                        |
+| Frontend Scripts    | frontend/package.json                 |
+| Docker Compose      | docker/compose.prod.yml               |
+| CI Workflow         | .github/workflows/ci.yml              |
+| CodeQL Workflow     | .github/workflows/codeql.yml          |
+| Security Policy     | SECURITY.md                           |
+| License             | LICENSE                               |
+| Contribution Guide  | CONTRIBUTING.md                       |
+
+ข้อควรระวัง: Badge ของ CI และ CodeQL จะต้องตรงกับชื่อ Workflow ที่มีอยู่จริงใน Repository ส่วน Roadmap และความสามารถของ Manus Runtime ไม่ควรระบุว่าเสร็จสมบูรณ์จนกว่าจะตรวจสอบ Implementation แล้ว
+
+### ขั้นตอนถัดไปที่แนะนำ
+
+ผมแนะนำให้ดำเนินการต่อโดยสร้างเอกสารประกอบอีก 4 ไฟล์ให้สอดคล้องกับ README:
+
+* `docs/ARCHITECTURE.md` — System Architecture และ Module Responsibilities
+
+* `docs/CI_CD.md` — Workflow Architecture และ Deployment Pipeline
+
+* `docs/SECURITY.md` — Security Controls และ Hardening Checklist
+
+* `CONTRIBUTING.md` — Developer และ AI Agent Contribution Guidelines
+
+ทั้งหมดจะใช้มาตรฐานเอกสารเดียวกัน เพื่อให้ Repository มี Documentation ที่สอดคล้องกับโค้ดจริงและตรวจสอบได้ในระยะยาว
