@@ -4,10 +4,6 @@ from app.core.cache import redis_client
 
 
 async def rate_limit(request: Request, limit: int = 10, window_seconds: int = 60):
-    """
-    Simple fixed‑window rate limiter.
-    limit = maximum requests per window_seconds
-    """
     client_ip = request.client.host
     key = f"rate_limit:{client_ip}"
 
