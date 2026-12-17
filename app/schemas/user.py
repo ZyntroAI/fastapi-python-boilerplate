@@ -1,29 +1,20 @@
 from pydantic import BaseModel, EmailStr
 
+
 class UserCreate(BaseModel):
     email: EmailStr
-    username: str
     password: str
 
 
 class UserRead(BaseModel):
+    id: int
     email: EmailStr
-    username: str
+    is_active: bool
+    role: str
 
     model_config = {"from_attributes": True}
 
 
-class UserResponse(UserRead):
-    id: int
-
-
-class UserUpdate(BaseModel):
-    email: EmailStr | None = None
-    username: str | None = None
-    password: str | None = None
-
-
-class TokenResponse(BaseModel):
+class Token(BaseModel):
     access_token: str
-    refresh_token: str | None = None
-    token_type: str = "bearer"
+    token_type: str
