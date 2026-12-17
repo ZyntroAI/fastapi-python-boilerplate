@@ -1,10 +1,13 @@
 repos:
-  - repo: local
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.24.2
     hooks:
-      - id: auto-optimize
-        name: ⚡ ปรับปรุงประสิทธิภาพ
-        language: system
-        entry: python scripts/auto_optimize.py
-        pass_filenames: false
-        always_run: true
-        stages: [commit]
+      - id: gitleaks
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-added-large-files
