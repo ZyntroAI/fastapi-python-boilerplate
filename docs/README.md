@@ -1,3 +1,7 @@
+## CI/CD Status
+
+[![Docker Build](https://github.com/ZyntroAI/fastapi-python-boilerplate/actions/workflows/docker-build.yml/badge.svg)](https://github.com/ZyntroAI/fastapi-python-boilerplate/actions/workflows/docker-build.yml)
+
 # ZyntroAI Manus — Durable Multi-Tenant Agent Runtime
 
 A durable, multi-tenant agent orchestration runtime that safely executes,
