@@ -1,117 +1,328 @@
-name: ci
+name: CI
 
-# ──────────────────────────────────────────────
-# Trigger Rules
-# ──────────────────────────────────────────────
 on:
-  push:
-    branches: [main, master]
-  pull_request:
-    branches: [main, master]
+push:
+branches:
+- main
+- develop
 
-# Optional: Prevent concurrent runs for the same branch/PR
+pull_request:
+branches:
+- main
+- develop
+
+workflow_dispatch:
+
+permissions:
+contents: read
+
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+group: ci-${{ github.workflow }}-${{ github.ref }}
+cancel-in-progress: true
 
-# ──────────────────────────────────────────────
-# Jobs Definition
-# ──────────────────────────────────────────────
 jobs:
-  # ─── Job 1: Unit Tests ───
-  unit-tests:
-    name: 🧪 Tests (Python ${{ matrix.python-version }})
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    fail-fast: false  # Don't cancel other versions if one fails
 
-    strategy:
-      matrix:
-        python-version: ["3.11", "3.12", "3.13"]
+--------------------------------------------------
 
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+1. LINT AND TYPE CHECK
 
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@0a5c61591373683505ea898e09a731b4b826dc05 # v5.3.0
-        with:
-          python-version: ${{ matrix.python-version }}
-          cache: 'pip'
+--------------------------------------------------
 
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip setuptools wheel
-          pip install -r requirements.txt
+lint:
+name: Lint and Type Check
+runs-on: ubuntu-latest
+timeout-minutes: 15
 
-      - name: Run pytest
-        run: pytest tests/ -v --asyncio-mode=auto --junitxml=results-${{ matrix.python-version }}.xml
+steps:
+  - name: Checkout repository
+    uses: actions/checkout@v4
 
-      - name: Upload test results
-        uses: actions/upload-artifact@65462800fd760344b1a7b4382951275a0abb48e8 # v4.4.0
-        if: always()  # Upload even if tests fail
-        with:
-          name: test-results-${{ matrix.python-version }}
-          path: |
-            results-*.xml
-          retention-days: 7
+  - name: Setup Python
+    uses: actions/setup-python@v5
+    with:
+      python-version: "3.12"
+      cache: pip
+      cache-dependency-path: |
+        requirements.txt
+        requirements-dev.txt
 
-  # ─── Job 2: Update Documentation ───
-  update-docs:
-    name: 📚 Update Documentation
-    needs: unit-tests
-    runs-on: ubuntu-24.04
-    if: success()  # Only run if tests passed
+  - name: Install project dependencies
+    shell: bash
+    run: |
+      set -euo pipefail
 
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}  # Ensure write access if committing
+      python -m pip install --upgrade pip
 
-      # ↓ Your actual docs build/publish commands go here ↓
-      # Example:
-      # - name: Build MkDocs docs
-      #   run: mkdocs build
-      # - name: Deploy to GitHub Pages
-      #   uses: peaceiris/actions-gh-pages@v4
-      #   with:
-      #     github_token: ${{ secrets.GITHUB_TOKEN }}
-      #     publish_dir: ./site
+      if [ -f requirements.txt ]; then
+        pip install -r requirements.txt
+      fi
 
-      - name: Docs updated successfully
-        run: echo "✅ Documentation updated successfully"
+      if [ -f requirements-dev.txt ]; then
+        pip install -r requirements-dev.txt
+      fi
 
-  # ─── Job 3: Final Status & Notification ───
-  notify:
-    name: 📊 CI Summary
-    needs: [unit-tests, update-docs]
-    runs-on: ubuntu-24.04
-    if: always()  # Always run regardless of previous results
+      pip install ruff mypy
 
-    steps:
-      - name: Determine overall status
-        id: status
-        run: |
-          TESTS_STATUS="${{ needs.unit-tests.result }}"
-          DOCS_STATUS="${{ needs.update-docs.result }}"
+  - name: Ruff lint
+    run: ruff check .
 
-          echo "TESTS_STATUS=$TESTS_STATUS" >> "$GITHUB_OUTPUT"
-          echo "DOCS_STATUS=$DOCS_STATUS" >> "$GITHUB_OUTPUT"
+  - name: Mypy type check
+    run: mypy . --ignore-missing-imports
 
-          if [[ "$TESTS_STATUS" == "success" && ("$DOCS_STATUS" == "success" || "$DOCS_STATUS" == "skipped") ]]; then
-            echo "STATUS=✅ CI PASSED — All checks completed successfully" >> "$GITHUB_OUTPUT"
-            echo "SHORT_STATUS=PASSED" >> "$GITHUB_OUTPUT"
-            echo "EXIT_CODE=0" >> "$GITHUB_OUTPUT"
-          else
-            echo "STATUS=❌ CI FAILED — Please check the jobs above for details" >> "$GITHUB_OUTPUT"
-            echo "SHORT_STATUS=FAILED" >> "$GITHUB_OUTPUT"
-            echo "EXIT_CODE=1" >> "$GITHUB_OUTPUT"
-          fi
+--------------------------------------------------
 
-      - name: Print final result
-        run: |
-          echo "=========================================="
-          echo "${{ steps.status.outputs.STATUS }}"
-          echo "=========================================="
-          exit ${{ steps.status.outputs.EXIT_CODE }}
+2. PYTHON VERSION MATRIX AND TESTS
+
+--------------------------------------------------
+
+python-tests:
+name: Python Tests (${{ matrix.python-version }})
+runs-on: ubuntu-latest
+timeout-minutes: 20
+
+strategy:
+  fail-fast: false
+  matrix:
+    python-version:
+      - "3.10"
+      - "3.11"
+      - "3.12"
+      - "3.13"
+
+steps:
+  - name: Checkout repository
+    uses: actions/checkout@v4
+
+  - name: Setup Python
+    uses: actions/setup-python@v5
+    with:
+      python-version: ${{ matrix.python-version }}
+      cache: pip
+      cache-dependency-path: |
+        requirements.txt
+        requirements-dev.txt
+
+  - name: Install dependencies
+    shell: bash
+    run: |
+      set -euo pipefail
+
+      python -m pip install --upgrade pip
+
+      if [ -f requirements.txt ]; then
+        pip install -r requirements.txt
+      fi
+
+      if [ -f requirements-dev.txt ]; then
+        pip install -r requirements-dev.txt
+      fi
+
+      pip install pytest pytest-cov
+
+  - name: Verify dependency consistency
+    run: pip check
+
+  - name: Run test suite
+    run: |
+      pytest -q \
+        --cov \
+        --cov-report=term-missing \
+        --cov-report=xml:coverage.xml
+
+  - name: Upload coverage report
+    if: always() && hashFiles('coverage.xml') != ''
+    uses: actions/upload-artifact@v4
+    with:
+      name: coverage-python-${{ matrix.python-version }}
+      path: coverage.xml
+      if-no-files-found: ignore
+      retention-days: 7
+
+--------------------------------------------------
+
+3. CONFIGURATION VALIDATION
+
+--------------------------------------------------
+
+config-validation:
+name: YAML and JSON Validation
+runs-on: ubuntu-latest
+timeout-minutes: 10
+
+steps:
+  - name: Checkout repository
+    uses: actions/checkout@v4
+
+  - name: Setup Python
+    uses: actions/setup-python@v5
+    with:
+      python-version: "3.12"
+
+  - name: Install YAML parser
+    run: pip install "PyYAML==6.0.2"
+
+  - name: Validate YAML and JSON
+    shell: bash
+    run: |
+      set -euo pipefail
+
+      python - <<'PY'
+      import json
+      import sys
+      from pathlib import Path
+      import yaml
+
+      root = Path(".")
+      excluded = {
+          ".git", ".venv", "venv", "env",
+          "node_modules", "vendor", "dist",
+          "build", "__pycache__", ".next"
+      }
+
+      errors = []
+      yaml_count = 0
+      json_count = 0
+
+      for path in root.rglob("*"):
+          if not path.is_file():
+              continue
+
+          if any(part in excluded for part in path.parts):
+              continue
+
+          try:
+              suffix = path.suffix.lower()
+
+              if suffix in {".yml", ".yaml"}:
+                  with path.open(encoding="utf-8") as file:
+                      yaml.compose(
+                          file.read(),
+                          Loader=yaml.BaseLoader
+                      )
+                  yaml_count += 1
+
+              elif suffix == ".json":
+                  with path.open(encoding="utf-8") as file:
+                      json.load(file)
+                  json_count += 1
+
+          except Exception as exc:
+              errors.append(f"{path}: {exc}")
+
+      if errors:
+          print("Configuration validation failed:")
+          for error in errors:
+              print(f" - {error}")
+          sys.exit(1)
+
+      print("Configuration validation passed.")
+      print(f"YAML files checked: {yaml_count}")
+      print(f"JSON files checked: {json_count}")
+      PY
+
+  - name: Python syntax validation
+    run: python scripts/validate_python.py
+    if: hashFiles('scripts/validate_python.py') != ''
+
+--------------------------------------------------
+
+4. SECURITY SCAN
+
+--------------------------------------------------
+
+security-scan:
+name: Python Security Scan
+runs-on: ubuntu-latest
+timeout-minutes: 15
+
+steps:
+  - name: Checkout repository
+    uses: actions/checkout@v4
+
+  - name: Setup Python
+    uses: actions/setup-python@v5
+    with:
+      python-version: "3.12"
+
+  - name: Install security tools
+    run: |
+      python -m pip install --upgrade pip
+      pip install bandit pip-audit
+
+  - name: Bandit security scan
+    run: |
+      bandit -r . \
+        -x .venv,venv,node_modules,tests \
+        -ll
+
+  - name: Dependency vulnerability audit
+    shell: bash
+    run: |
+      set -euo pipefail
+
+      if [ -f requirements.txt ]; then
+        pip-audit -r requirements.txt
+      else
+        echo "::warning::requirements.txt not found; pip-audit skipped."
+      fi
+
+--------------------------------------------------
+
+5. CI QUALITY GATE
+
+--------------------------------------------------
+
+quality-gate:
+name: CI Quality Gate
+runs-on: ubuntu-latest
+timeout-minutes: 5
+
+needs:
+  - lint
+  - python-tests
+  - config-validation
+  - security-scan
+
+if: always()
+
+permissions:
+  contents: read
+
+steps:
+  - name: Evaluate required jobs
+    shell: bash
+    env:
+      LINT_RESULT: ${{ needs.lint.result }}
+      TEST_RESULT: ${{ needs.python-tests.result }}
+      CONFIG_RESULT: ${{ needs.config-validation.result }}
+      SECURITY_RESULT: ${{ needs.security-scan.result }}
+
+    run: |
+      set -euo pipefail
+
+      declare -A results=(
+        ["lint"]="$LINT_RESULT"
+        ["python-tests"]="$TEST_RESULT"
+        ["config-validation"]="$CONFIG_RESULT"
+        ["security-scan"]="$SECURITY_RESULT"
+      )
+
+      failed=0
+
+      for job in "${!results[@]}"; do
+        result="${results[$job]}"
+
+        echo "$job: $result"
+
+        if [[ "$result" != "success" ]]; then
+          echo "::error::Required job '$job' did not succeed."
+          failed=1
+        fi
+      done
+
+      if [[ "$failed" -ne 0 ]]; then
+        echo "::error::CI Quality Gate failed."
+        exit 1
+      fi
+
+      echo "CI Quality Gate passed."
