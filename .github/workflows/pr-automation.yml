@@ -99,19 +99,14 @@ jobs:
       - name: Run Bandit security scan
         run: bandit -r . -x .venv,venv,tests
 
-  Trivy:
-    name: Trivy
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Run Trivy filesystem vulnerability scan
-        uses: aquasecurity/trivy-action@master
-        with:
-          scan-type: fs
-          scan-ref: .
-          format: table
-          exit-code: "1"
-          severity: CRITICAL,HIGH
+  - name: Run Trivy filesystem vulnerability scan
+  uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78 # verified commit, Trivy v0.77.0
+  with:
+    scan-type: fs
+    scan-ref: .
+    format: table
+    exit-code: "1"
+    severity: CRITICAL,HIGH
 
   Summary Comment:
     name: Summary Comment
