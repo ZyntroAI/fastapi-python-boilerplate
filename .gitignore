@@ -68,3 +68,8 @@ htmlcov/
 # Build
 dist/
 build/
+
+# Generated security reports
+reports/*.json
+!reports/README.md
+!reports/.gitkeep
