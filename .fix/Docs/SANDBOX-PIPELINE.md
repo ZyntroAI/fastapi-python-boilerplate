@@ -444,3 +444,177 @@ gh run view <run_id> && gh run download <run_id>
 ---
 
 *English summary: This gives every sandbox deployment a deterministic source identity (Git SHA → immutable image tag → deployment instance), with a bounded auto-repair loop and automatic rollback, making trace → debug → repair → rebuild → redeploy safe and auditable.*
+
+Worked for 1m 32s
+
+Workflow นี้เหมาะกับแนวคิด Build → Scan → Deploy Sandbox → Health Check → Repair → Rollback แต่ยังไม่ควรนำไปใช้กับ Repository โดยตรง เพราะมีจุดเสี่ยงสำคัญ โดยเฉพาะการให้ AI สร้างโค้ดแล้ว deploy จาก repair branch ก่อนผ่าน Pull Request
+
+สำหรับโปรเจกต์ FastAPI ควรปรับให้ใช้ Docker image ที่ผูกกับ commit SHA, ตรวจสอบ FastAPI health endpoint, เก็บสถานะของ deployment ล่าสุดที่ผ่าน health check และบังคับให้ repair ผ่าน CI/PR ก่อน deploy จริง
+
+จุดที่ต้องแก้ก่อนใช้งาน
+
+* จำกัด deployment ให้ทำงานเฉพาะ `develop` และอนุญาตเฉพาะ SHA ที่ผ่านเงื่อนไข
+
+* ไม่ deploy repair branch โดยอัตโนมัติก่อน PR merge
+
+* เปลี่ยน AI repair จาก placeholder เป็นขั้นตอนสร้าง patch ที่ตรวจสอบได้ พร้อมจำกัดสิทธิ์
+
+* แยกผล Trivy scan ออกจาก deployment gate และกำหนดนโยบายสำหรับ `HIGH/CRITICAL`
+
+* ทำ rollback จากข้อมูล last-known-good image จริง ไม่ใช่เพียงคำสั่งตัวอย่าง
+
+* เพิ่ม timeout, concurrency และการตรวจสอบผล health check ฝั่ง server
+
+### ผลตรวจ Repository
+
+ตรวจจาก `main` ของ [ZyntroAI/fastapi-python-boilerplate](https://github.com/ZyntroAI/fastapi-python-boilerplate?utm_source=chatgpt.com) โดยพบโครงสร้างที่เกี่ยวข้องดังนี้
+
+| ไฟล์                                    | สถานะ / บทบาท                                           |
+| --------------------------------------- | ------------------------------------------------------- |
+| .github/workflows/docker-build.yml      | มี Build → Scan → Publish GHCR อยู่แล้ว                 |
+| .github/workflows/deploy-dev.yml        | มี Kubernetes deployment แต่พบ YAML indentation ผิดปกติ |
+| .github/workflows/deploy-uat.yml        | มี workflow สำหรับ UAT อยู่แล้ว                         |
+| .github/workflows/deploy-production.yml | มี workflow สำหรับ Production อยู่แล้ว                  |
+| Dockerfile                              | ใช้ Python 3.12 และรัน app.main:app                     |
+| app/main.py                             | มี /healthz และ /readyz                                 |
+| app/lifespan.py                         | จัดการ PostgreSQL, Redis และ Claude client              |
+
+จุดสำคัญคือ Repository มีระบบ Build/Scan/Publish อยู่แล้ว จึงไม่ควรสร้าง Build Pipeline ซ้ำโดยไม่จำเป็น
+
+### 1\. Architecture ที่แนะนำ
+
+GitHub Push: develop
+
+Commit SHA / Trigger
+
+Existing: docker-build.yml
+
+Docker Build → Trivy Scan → GHCR Publish
+
+Reuse existing workflow
+
+New: sandbox-deploy.yml
+
+Deploy exact SHA image → readiness probe
+
+PASS
+
+Record Healthy SHA
+
+Last-known-good
+
+FAIL
+
+Rollback
+
+Restore previous image
+
+Optional: AI Repair
+
+Collect logs → Generate patch → Test → Open PR → Human review → Merge → Deploy
+
+### 2\. Repository-specific changes
+
+A. ใช้ Health Check ที่มีอยู่แล้ว
+
+ไม่ควรใช้ `/health` ตาม Workflow เดิม เพราะ FastAPI ใน Repository มี endpoint ดังนี้
+
+```python
+GET /healthz  # Liveness: process is running
+GET /readyz   # Readiness: database and Redis checks
+```
+
+สำหรับ Deployment ใช้ `/readyz` เป็น readiness gate และ `/healthz` เป็น liveness probe
+
+B. ใช้ Docker Image ที่สร้างไว้แล้ว
+
+ตัวอย่าง image convention:
+
+```text
+ghcr.io/zyntroai/fastapi-python-boilerplate:sha-<short-sha>
+```
+
+ควร deploy ด้วย immutable SHA tag ไม่ใช้ `latest` เป็นตัวอ้างอิง deployment
+
+C. แยก Auto Repair ออกจาก Deployment
+
+AI repair ควรทำงานตามลำดับนี้:
+
+* Collect workflow logs และ deployment diagnostics
+
+* วิเคราะห์เฉพาะไฟล์ที่อยู่ใน allowlist
+
+* สร้าง `patch.diff`
+
+* ตรวจสอบ patch และรัน lint/test
+
+* เปิด Pull Request
+
+* รอ CI และการอนุมัติ
+
+* Deploy หลัง PR merge เข้า `develop`
+
+ห้ามให้ AI repair push โค้ดเข้า `develop` หรือ deploy repair branch โดยตรง
+
+### 3\. ไฟล์ที่แนะนำให้เพิ่ม
+
+```text
+.github/
+└── workflows/
+    ├── docker-build.yml              # Existing
+    ├── deploy-dev.yml                # Existing - repair YAML
+    ├── deploy-uat.yml                # Existing
+    ├── deploy-production.yml         # Existing
+    │
+    ├── sandbox-deploy.yml            # New: Sandbox deployment
+    ├── sandbox-health-check.yml      # New: Health verification
+    ├── sandbox-rollback.yml          # New: Last-known-good rollback
+    └── sandbox-ai-repair.yml         # New: PR-only AI repair
+
+scripts/
+└── deployment/
+    ├── verify_image.py
+    ├── health_probe.py
+    ├── record_healthy_sha.py
+    ├── rollback_sandbox.py
+    └── collect_diagnostics.py
+
+docs/
+└── deployment/
+    ├── sandbox-deployment-v1.md
+    ├── rollback-runbook-v1.md
+    └── ai-repair-policy-v1.md
+```
+
+### 4\. ต้องยืนยัน Deployment Target ก่อนสร้าง Workflow ฉบับใช้งานจริง
+
+Repository ปัจจุบันมี Kubernetes deployment แต่ Workflow ที่ส่งมาใช้ SSH + Docker Compose ซึ่งเป็นคนละ deployment architecture
+
+Deployment target / ระบบที่ต้องการใช้
+
+Kubernetes — ใช้ระบบ deploy-dev ที่มีอยู่
+
+Docker Compose via SSH — ตาม Workflow ที่ส่งมา
+
+Hybrid — Docker Compose Sandbox + Kubernetes Dev/UAT
+
+AI Repair policy
+
+สร้าง PR เท่านั้น (แนะนำ)
+
+Manual approval ก่อนสร้าง PR
+
+ปิด AI Repair ใช้ rollback เท่านั้น
+
+Deployment environment
+
+Sandbox
+
+Development
+
+Sandbox + UAT
+
+ยืนยัน Architecture และสร้าง Code
+
+English: The key decision is whether Sandbox should use Kubernetes or Docker Compose. I recommend reusing the existing GHCR build-and-scan workflow, adding a dedicated SHA-based deployment workflow, and keeping AI-generated repairs behind PR review.
+
