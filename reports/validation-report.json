@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0.0",
+  "project": "fastapi-python-boilerplate",
+  "validation": {
+    "status": "PENDING",
+    "validator": "scripts/validate_sbom.py",
+    "checks": [
+      {
+        "name": "production_sbom",
+        "status": "PENDING"
+      },
+      {
+        "name": "development_sbom",
+        "status": "PENDING"
+      },
+      {
+        "name": "json_syntax",
+        "status": "PENDING"
+      }
+    ]
+  },
+  "reports": [],
+  "errors": []
+}
