@@ -31,7 +31,7 @@ def _on_after_begin(
     transaction: SessionTransaction,
     connection: Connection,
 ) -> None:
-    """Re-apply transaction-local RLS and timeout settings on every transaction start."""
+    """Apply transaction-local RLS and statement timeout on every transaction start."""
     tenant_id = session.info.get(_TENANT_ID_KEY)
     if tenant_id is not None:
         rls_param = session.info.get(_RLS_PARAM_KEY, "app.current_tenant_id")
@@ -67,9 +67,12 @@ def _to_async_url(database_url: str) -> str:
 def build_engine(settings: Settings) -> AsyncEngine:
     """The only place the engine is created. Pool sizes come from settings, not literals."""
     url = _to_async_url(settings.database_url)
-    echo = getattr(settings, "debug", False)
     if url.startswith("sqlite"):
-        return create_async_engine(url, pool_pre_ping=True, echo=echo)
+        return create_async_engine(
+            url,
+            pool_pre_ping=settings.db_pool_pre_ping,
+            echo=settings.debug,
+        )
     return create_async_engine(
         url,
         pool_size=settings.db_pool_size,
@@ -77,12 +80,13 @@ def build_engine(settings: Settings) -> AsyncEngine:
         pool_timeout=settings.db_pool_timeout,
         pool_recycle=settings.db_pool_recycle,
         pool_pre_ping=settings.db_pool_pre_ping,
-        echo=echo,
+        echo=settings.debug,
     )
 
 
 def build_sessionmaker(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
     # autoflush=False: queries don't flush pending objects. Flush explicitly or commit.
+    # expire_on_commit=False: avoid lazy-load errors after commit in async contexts.
     return async_sessionmaker(engine, expire_on_commit=False, autoflush=False)
 
 
@@ -110,10 +114,9 @@ async def tenant_session(
 
     async with session_factory() as session:
         session.info[_TENANT_ID_KEY] = str(validated_tenant_id)
-        session.info[_RLS_PARAM_KEY] = getattr(cfg, "db_rls_tenant_param", "app.current_tenant_id")
-        timeout_ms = getattr(cfg, "db_statement_timeout_ms", None)
-        if timeout_ms is not None:
-            session.info[_STATEMENT_TIMEOUT_KEY] = timeout_ms
+        session.info[_RLS_PARAM_KEY] = cfg.db_rls_tenant_param
+        if cfg.db_statement_timeout_ms is not None:
+            session.info[_STATEMENT_TIMEOUT_KEY] = cfg.db_statement_timeout_ms
 
         async with session.begin():
             yield session
