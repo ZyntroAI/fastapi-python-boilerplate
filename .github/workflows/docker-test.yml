@@ -1,43 +1,113 @@
-
 name: Docker Integration Test
 
 on:
   push:
     branches: [main, develop]
+    paths:
+      - "docker/**"
+      - "requirements.txt"
+      - ".dockerignore"
+      - ".github/workflows/docker-test.yml"
   pull_request:
     branches: [main, develop]
+    paths:
+      - "docker/**"
+      - "requirements.txt"
+      - ".dockerignore"
+      - ".github/workflows/docker-test.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+concurrency:
+  group: docker-test-${{ github.ref }}
+  cancel-in-progress: true
 
-      - name: Build image
-        run: docker build -t fastapi-test .
+jobs:
+  integration-test:
+    name: Docker Build and Health Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Validate Docker tools
+        run: |
+          docker --version
+          docker compose version
+
+      - name: Validate Compose configuration
+        run: |
+          docker compose \
+            -f docker/docker-compose.yml \
+            config --quiet
+
+      - name: Build Docker image
+        run: |
+          docker build \
+            --file docker/Dockerfile \
+            --tag fastapi-python-boilerplate:test \
+            .
 
       - name: Start container
         run: |
           docker run -d \
-            --name fastapi-test \
-            -p 8000:8000 \
-            fastapi-test
+            --name fastapi-integration-test \
+            --publish 8080:8080 \
+            fastapi-python-boilerplate:test
 
-      - name: Health check
+      - name: Wait for container
         run: |
-          for i in $(seq 1 30); do
-            if curl -fsS http://localhost:8000/health; then
+          for attempt in $(seq 1 30); do
+            status="$(docker inspect \
+              --format='{{.State.Status}}' \
+              fastapi-integration-test)"
+
+            if [ "$status" = "exited" ]; then
+              docker logs fastapi-integration-test
+              exit 1
+            fi
+
+            if curl --fail --silent \
+              http://127.0.0.1:8080/health; then
+              echo "Health check passed"
               exit 0
             fi
+
             sleep 2
           done
-          docker logs fastapi-test
+
+          echo "Container health check timed out"
+          docker logs fastapi-integration-test
           exit 1
+
+      - name: Verify API response
+        run: |
+          response="$(curl --fail --silent \
+            http://127.0.0.1:8080/health)"
+
+          echo "$response"
+
+          python -c '
+          import json
+          import sys
+
+          data = json.loads(sys.argv[1])
+          assert data.get("status") == "ok", data
+          ' "$response"
+
+      - name: Container diagnostics
+        if: always()
+        run: |
+          docker ps -a
+          docker logs fastapi-integration-test || true
 
       - name: Cleanup
         if: always()
-        run: docker rm -f fastapi-test || true
+        run: |
+          docker rm -f fastapi-integration-test || true
