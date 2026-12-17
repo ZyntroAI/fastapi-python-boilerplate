@@ -1,0 +1,43 @@
+
+name: Docker Integration Test
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t fastapi-test .
+
+      - name: Start container
+        run: |
+          docker run -d \
+            --name fastapi-test \
+            -p 8000:8000 \
+            fastapi-test
+
+      - name: Health check
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8000/health; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs fastapi-test
+          exit 1
+
+      - name: Cleanup
+        if: always()
+        run: docker rm -f fastapi-test || true
