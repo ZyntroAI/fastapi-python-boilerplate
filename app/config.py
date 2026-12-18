@@ -47,6 +47,11 @@ class Settings(BaseSettings):
     # Anthropic / Claude
     anthropic_api_key: str | None = None
     anthropic_default_model: str | None = None
+    # Integrations (Slack & Webhook)
+    slack_webhook_url: str | None = None
+    slack_bot_token: str | None = None
+    slack_default_channel: str | None = None
+    webhook_signing_secret: str | None = None
 
 
 @lru_cache
