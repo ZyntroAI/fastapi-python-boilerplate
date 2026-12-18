@@ -50,10 +50,7 @@ def main():
         html = source_path  # fallback
         print(f"⚠️ Could not read file: {e}\n\n")
 
-    # Strip script/style/nav blocks quickly
-    html = re.sub(r"<script[\s\S]*?</script>", " ", html, flags=re.I)
-    html = re.sub(r"<style[\s\S]*?</style>", " ", html, flags=re.I)
-
+    # Parse with HTMLParser; DocParser skips script/style/nav/header/footer text safely.
     parser = DocParser()
     parser.feed(html)
     parser.close()
