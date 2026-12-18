@@ -1,9 +1,20 @@
 fastapi
-uvicorn
+uvicorn[standard]
 pydantic
+pydantic-settings
 httpx
 
-# HTTP client dependency
+# Database (asyncio extra ดึง greenlet มาให้ด้วย)
+sqlalchemy[asyncio]
+asyncpg
 
+# Redis
+redis
+
+# Auth & Security (ย้ายจาก python-jose มาใช้ PyJWT ตัวเดียว)
+PyJWT
+passlib[bcrypt]
+
+# Utilities
 python-dotenv
 python-multipart
