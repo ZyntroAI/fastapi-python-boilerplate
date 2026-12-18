@@ -1,0 +1,19 @@
+
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+
+metadata:
+  name: fastapi-pdb
+  namespace: oauth-fastapi
+  labels:
+    app.kubernetes.io/name: fastapi
+    app.kubernetes.io/component: availability
+
+spec:
+  minAvailable: 1
+
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: fastapi
+
+  unhealthyPodEvictionPolicy: AlwaysAllow
