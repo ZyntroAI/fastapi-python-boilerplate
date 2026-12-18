@@ -1,71 +1,89 @@
+from __future__ import annotations
+
+import json
+import logging
+from datetime import datetime, timezone
+from typing import Any
+
 from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.status import HTTP_200_OK
-import json
-from datetime import datetime, UTC
-from app.core.database import SessionLocal
+
+from app.core.security import JWTError, decode_access_token
 from app.models.audit_log import AuditLog
-from app.core.dependencies import decode_token
+
+logger = logging.getLogger(__name__)
+
+_SENSITIVE_FIELDS = {"password", "token", "access_token", "refresh_token"}
+_SKIP_PATHS = {"/", "/health", "/openapi.json", "/docs", "/redoc"}
+_MAX_BODY_PREVIEW_BYTES = 10_000
+
+
+def _redact_preview(body: bytes) -> Any:
+    if not body or len(body) >= _MAX_BODY_PREVIEW_BYTES:
+        return None
+    try:
+        parsed = json.loads(body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return "[unparseable]"
+    if isinstance(parsed, dict):
+        return {
+            key: "[REDACTED]" if key in _SENSITIVE_FIELDS else value
+            for key, value in parsed.items()
+        }
+    return parsed
+
 
 class AuditLoggingMiddleware(BaseHTTPMiddleware):
-async def dispatch(self, request: Request, call_next):
-start_time = datetime.now(UTC)
+    async def dispatch(self, request: Request, call_next):
+        path = request.url.path
+        if path in _SKIP_PATHS or path.startswith("/static"):
+            return await call_next(request)
 
-# Capture request info
-ip = request.client.host
-user_agent = request.headers.get("user-agent", "")
-path = request.url.path
-method = request.method
+        ip = request.client.host if request.client else "unknown"
+        user_agent = request.headers.get("user-agent", "")
+        method = request.method
 
-user_id = None
-# Try to extract user from auth header
-auth_header = request.headers.get("authorization", "")
-if auth_header.startswith("Bearer "):
-token = auth_header[7:]
-payload = decode_token(token)
-if payload:
-user_id = payload.get("user_id")
+        user_id = None
+        auth_header = request.headers.get("authorization", "")
+        if auth_header.startswith("Bearer "):
+            token = auth_header[7:].strip()
+            try:
+                payload = decode_access_token(token)
+                user_id = payload.get("sub")
+            except (JWTError, RuntimeError):
+                user_id = None
 
-# Request body preview (don't log passwords!)
-request_preview = None
-if request.method in ["POST", "PUT", "PATCH"]:
-try:
-body = await request.body()
-if body and len(body) < 10000:
-preview = json.loads(body.decode())
-# Remove sensitive fields
-for field in ["password", "token", "access_token", "refresh_token"]:
-if field in preview:
-preview[field] = "[REDACTED]"
-request_preview = preview
-except:
-request_preview = "[unparseable]"
+        request_preview = None
+        if method in {"POST", "PUT", "PATCH"}:
+            content_type = request.headers.get("content-type", "")
+            if "application/json" in content_type:
+                body = await request.body()
+                request_preview = _redact_preview(body)
 
-# Process request
-response = await call_next(request)
+        response = await call_next(request)
 
-# Don't log health checks or static routes
-if path.startswith("/static") or path == "/":
-return response
+        session_factory = getattr(request.app.state, "session_factory", None)
+        if session_factory is None:
+            return response
 
-# Log to DB
-db = SessionLocal()
-try:
-log = AuditLog(
-user_id=user_id,
-action=f"{method} {path}",
-resource_type=path.split("/")[2] if len(path.split("/")) > 2 else None,
-ip_address=ip,
-user_agent=user_agent[:500],
-request_data=request_preview,
-response_status=response.status_code,
-created_at=datetime.now(UTC)
-)
-db.add(log)
-db.commit()
-except Exception as e:
-print(f"Failed to write audit log: {e}")
-finally:
-db.close()
+        parts = path.split("/")
+        resource_type = parts[2] if len(parts) > 2 else None
 
-return response
+        try:
+            async with session_factory() as db:
+                log = AuditLog(
+                    user_id=user_id,
+                    action=f"{method} {path}",
+                    resource_type=resource_type,
+                    ip_address=ip,
+                    user_agent=user_agent[:500],
+                    request_data=request_preview,
+                    response_status=response.status_code,
+                    created_at=datetime.now(timezone.utc),
+                )
+                db.add(log)
+                await db.commit()
+        except Exception:
+            logger.exception("Failed to write audit log", extra={"path": path, "method": method})
+
+        return response
