@@ -1,0 +1,77 @@
+
+# Alertmanager instance
+apiVersion: monitoring.coreos.com/v1
+kind: Alertmanager
+metadata:
+  name: zyntroai-alertmanager
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: alertmanager
+    app.kubernetes.io/part-of: zyntroai-platform
+spec:
+  replicas: 1
+  retention: 120h
+  logLevel: info
+  logFormat: logfmt
+
+  alertmanagerConfigSelector:
+    matchLabels:
+      alertmanagerConfig: platform
+
+  alertmanagerConfigNamespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: monitoring
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+  storage:
+    volumeClaimTemplate:
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 5Gi
+---
+# Alert routing configuration
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: AlertmanagerConfig
+metadata:
+  name: zyntroai-platform-alerts
+  namespace: monitoring
+  labels:
+    alertmanagerConfig: platform
+    app.kubernetes.io/part-of: zyntroai-platform
+spec:
+  route:
+    receiver: platform-webhook
+    groupBy:
+      - alertname
+      - namespace
+      - severity
+    groupWait: 30s
+    groupInterval: 5m
+    repeatInterval: 4h
+
+    routes:
+      - receiver: platform-webhook
+        matchers:
+          - name: severity
+            value: critical
+            matchType: "="
+        groupWait: 10s
+        repeatInterval: 1h
+
+  receivers:
+    - name: platform-webhook
+      webhookConfigs:
+        - url:
+            name: alertmanager-webhook-url
+            key: url
+          sendResolved: true
