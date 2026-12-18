@@ -1,8 +1,9 @@
 from __future__ import annotations
+
 from dataclasses import dataclass
-from typing import Dict, Any
-from app.semantic_eval.scoring_rubric import SemanticScore, SemanticRubric
+
 from app.semantic_eval.judge_model import JudgeResult
+from app.semantic_eval.scoring_rubric import SemanticRubric, SemanticScore
 
 
 @dataclass(frozen=True)
