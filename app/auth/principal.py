@@ -4,15 +4,32 @@ Principal = verified identity + immutable tenant context.
 NEVER construct from request body — always from verified token/session.
 """
 from __future__ import annotations
+
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import Self
+from typing import Any, Self
 from uuid import UUID
+
+
+def _parse_user_id(raw: Any) -> int | UUID:
+    if isinstance(raw, bool):
+        raise ValueError("Invalid sub claim")
+    if isinstance(raw, int):
+        return raw
+    if isinstance(raw, UUID):
+        return raw
+    if isinstance(raw, str):
+        value = raw.strip()
+        if value.isdigit():
+            return int(value)
+        return UUID(value)
+    raise ValueError(f"Invalid sub claim type: {type(raw).__name__}")
+
 
 @dataclass(frozen=True)
 class Principal:
     """Immutable authenticated identity context."""
-    user_id: UUID
+
+    user_id: int | UUID
     tenant_id: UUID
     roles: frozenset[str] = field(default_factory=frozenset)
     scopes: frozenset[str] = field(default_factory=frozenset)
@@ -32,19 +49,20 @@ class Principal:
             )
 
     @classmethod
-    def from_verified_claims(cls, claims: dict) -> Self:
+    def from_verified_claims(cls, claims: dict[str, Any]) -> Self:
         """
         Build Principal from VERIFIED token claims ONLY.
         Caller MUST validate signature, expiry, issuer, audience first.
         """
-        required = {"sub", "tenant_id"}
-        if not all(k in claims for k in required):
+        sub = claims.get("sub")
+        tenant_id = claims.get("tenant_id")
+        if sub is None or sub == "" or not tenant_id:
             raise ValueError("Missing required claims")
 
         return cls(
-            user_id=UUID(claims["sub"]),
-            tenant_id=UUID(claims["tenant_id"]),
+            user_id=_parse_user_id(sub),
+            tenant_id=UUID(str(tenant_id)),
             roles=frozenset(claims.get("roles", [])),
             scopes=frozenset(claims.get("scopes", [])),
-            agent_id=UUID(claims["agent_id"]) if claims.get("agent_id") else None,
+            agent_id=UUID(str(claims["agent_id"])) if claims.get("agent_id") else None,
         )
