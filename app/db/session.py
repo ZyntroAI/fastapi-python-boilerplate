@@ -27,7 +27,6 @@ class Base(DeclarativeBase):
 
 
 def _on_after_begin(
-def _on_after_begin(
     session: Session,
     transaction: SessionTransaction,
     connection: Connection,
@@ -63,6 +62,9 @@ def _on_after_begin(
             text("SELECT set_config('statement_timeout', :timeout_ms, true)"),
             {"timeout_ms": str(int(timeout_ms))},
         )
+
+
+event.listen(Session, "after_begin", _on_after_begin)
 
 
 def _to_async_url(database_url: str) -> str:
