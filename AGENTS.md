@@ -1,6 +1,6 @@
 # AGENTS.md
 
-## Project Su[span_14](start_span)[span_14](end_span)[span_16](start_span)[span_16](end_span)mmary
+## Project Summary
 Web Application (Next.js + FastAPI). ใช้ `pnpm` สำหรับ JS/TS และ `uv` สำหรับ Python
 
 ## Audit & Verification Commands
