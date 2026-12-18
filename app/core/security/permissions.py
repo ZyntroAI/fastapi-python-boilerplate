@@ -1,26 +1,19 @@
+from __future__ import annotations
 
-from fastapi import Depends, HTTPException, status
+from fastapi import HTTPException, status
 
-from app.api.deps import get_current_user
+from app.api.deps import CurrentPrincipal
+from app.auth.principal import Principal
 
 
 class RequirePermission:
-    def __init__(self, permission: str):
+    def __init__(self, permission: str) -> None:
         self.permission = permission
 
-    def __call__(
-        self,
-        user=Depends(get_current_user)
-    ):
-        permissions = {
-            p.name
-            for p in user.role.permissions
-        }
-
-        if self.permission not in permissions:
+    def __call__(self, principal: CurrentPrincipal) -> Principal:
+        if not principal.has_scope(self.permission):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Permission denied"
+                detail="Permission denied",
             )
-
-        return user
+        return principal
