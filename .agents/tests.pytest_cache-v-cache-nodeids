@@ -1,0 +1,12 @@
+[
+  "test_agent_runtime.py::test_empty_report_is_pending",
+  "test_agent_runtime.py::test_executor_rejects_unknown_action",
+  "test_agent_runtime.py::test_executor_runs_allowlisted_action",
+  "test_agent_runtime.py::test_invalid_task_shape_is_rejected",
+  "test_agent_runtime.py::test_journal_round_trip",
+  "test_agent_runtime.py::test_planner_creates_valid_task",
+  "test_agent_runtime.py::test_policy_timeout_limit_is_enforced",
+  "test_agent_runtime.py::test_report_status_and_write",
+  "test_agent_runtime.py::test_required_keys_validation",
+  "test_agent_runtime.py::test_unknown_action_is_rejected_by_planner"
+]
