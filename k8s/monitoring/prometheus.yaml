@@ -64,6 +64,13 @@ spec:
           requests:
             storage: 20Gi
 
+alerting:
+  alertmanagers:
+    - namespace: monitoring
+      name: zyntroai-alertmanager
+      port: web
+      pathPrefix: /
+
 ---
 # FastAPI ServiceMonitor
 apiVersion: monitoring.coreos.com/v1
