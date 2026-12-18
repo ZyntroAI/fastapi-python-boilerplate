@@ -8,7 +8,7 @@ alembic==1.20.1
 email-validator==2.4.0
 python-jose[cryptography]==3.5.0
 # Security: CVE-2026-119196
-pyasn1>=0.6.5
+pyasn1>=0.6.4
 passlib[bcrypt]==1.9.6
 python-multipart==0.0.34
 psycopg2-binary==2.9.13
