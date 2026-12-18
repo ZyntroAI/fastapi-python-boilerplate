@@ -1,0 +1,174 @@
+
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+
+metadata:
+  name: zyntroai-platform-rules
+  namespace: monitoring
+
+  labels:
+    monitoring: platform
+    app.kubernetes.io/name: prometheus
+    app.kubernetes.io/part-of: zyntroai-platform
+
+spec:
+  groups:
+
+    # ==========================================
+    # FastAPI Application Alerts
+    # ==========================================
+
+    - name: fastapi.application
+      interval: 30s
+
+      rules:
+
+        - alert: FastAPIHighHTTP5xxRate
+          expr: |
+            (
+              sum(rate(http_requests_total{status=~"5.."}[5m]))
+              /
+              clamp_min(sum(rate(http_requests_total[5m])), 0.001)
+            ) > 0.05
+          for: 5m
+          labels:
+            severity: critical
+            component: fastapi
+          annotations:
+            summary: "FastAPI HTTP 5xx rate is high"
+            description: "HTTP 5xx error rate is above 5% for 5 minutes."
+
+        - alert: FastAPIHighRequestLatency
+          expr: |
+            histogram_quantile(
+              0.95,
+              sum by (le) (
+                rate(http_request_duration_seconds_bucket[5m])
+              )
+            ) > 1
+          for: 5m
+          labels:
+            severity: warning
+            component: fastapi
+          annotations:
+            summary: "FastAPI request latency is high"
+            description: "HTTP p95 request latency is above 1 second."
+
+        - alert: FastAPITargetDown
+          expr: |
+            up{job="fastapi"} == 0
+          for: 2m
+          labels:
+            severity: critical
+            component: fastapi
+          annotations:
+            summary: "FastAPI metrics target is down"
+            description: "Prometheus cannot scrape the FastAPI target."
+
+    # ==========================================
+    # Kubernetes Pod Alerts
+    # ==========================================
+
+    - name: kubernetes.pods
+      interval: 30s
+
+      rules:
+
+        - alert: FastAPIPodNotReady
+          expr: |
+            kube_pod_status_ready{
+              namespace="oauth-fastapi",
+              condition="true"
+            } == 0
+          for: 5m
+          labels:
+            severity: warning
+            component: kubernetes
+          annotations:
+            summary: "FastAPI Pod is not ready"
+            description: "A FastAPI Pod has not been ready for 5 minutes."
+
+        - alert: FastAPIPodRestarting
+          expr: |
+            increase(
+              kube_pod_container_status_restarts_total{
+                namespace="oauth-fastapi"
+              }[15m]
+            ) > 3
+          for: 5m
+          labels:
+            severity: warning
+            component: kubernetes
+          annotations:
+            summary: "FastAPI Pod restart count is high"
+            description: "A FastAPI container restarted more than 3 times in 15 minutes."
+
+    # ==========================================
+    # Kubernetes Resource Alerts
+    # ==========================================
+
+    - name: kubernetes.resources
+      interval: 30s
+
+      rules:
+
+        - alert: FastAPIHighCPUUsage
+          expr: |
+            sum by (pod) (
+              rate(container_cpu_usage_seconds_total{
+                namespace="oauth-fastapi",
+                container="fastapi"
+              }[5m])
+            ) > 0.8
+          for: 10m
+          labels:
+            severity: warning
+            component: resources
+          annotations:
+            summary: "FastAPI CPU usage is high"
+            description: "A FastAPI container is consuming more than 0.8 CPU cores."
+
+        - alert: FastAPIHighMemoryUsage
+          expr: |
+            container_memory_working_set_bytes{
+              namespace="oauth-fastapi",
+              container="fastapi"
+            } > 429496730
+          for: 10m
+          labels:
+            severity: warning
+            component: resources
+          annotations:
+            summary: "FastAPI memory usage is high"
+            description: "A FastAPI container is using more than approximately 410 MiB."
+
+    # ==========================================
+    # Prometheus Monitoring Alerts
+    # ==========================================
+
+    - name: prometheus.health
+      interval: 30s
+
+      rules:
+
+        - alert: PrometheusTargetMissing
+          expr: |
+            absent(up{job="fastapi"})
+          for: 5m
+          labels:
+            severity: critical
+            component: monitoring
+          annotations:
+            summary: "FastAPI target is missing"
+            description: "No FastAPI scrape target was discovered."
+
+        - alert: PrometheusConfigReloadFailed
+          expr: |
+            prometheus_config_last_reload_successful == 0
+          for: 5m
+          labels:
+            severity: warning
+            component: monitoring
+          annotations:
+            summary: "Prometheus configuration reload failed"
+            description: "Prometheus failed to reload its configuration."
