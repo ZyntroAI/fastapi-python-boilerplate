@@ -4,65 +4,72 @@ Node 1: Context Guard (40-60% + Re-Injection)
 Node 2: LLM Call
 Node 3: Post-Process / Output
 """
-from typing import Dict, Any
-from app.core.context_guard import get_context_guard
+from __future__ import annotations
 
-# --------------------------
-# 🛡️ NODE 1: Context Guard
-# --------------------------
-def context_guard_node(state: Dict[str, Any]) -> Dict[str, Any]:
-    """
-    FIRST NODE: Process messages through 40-60% Rule
-    Returns cleaned/compacted messages + guard metrics
-    """
+import inspect
+from typing import Any
+
+from app.core.context_guard import get_context_guard
+from app.services.llm_service import call_llm
+
+
+def context_guard_node(state: dict[str, Any]) -> dict[str, Any]:
+    """FIRST NODE: Process messages through the 40-60% rule."""
     guard = get_context_guard()
-    messages = state.get("messages", [])
-    
-    # ✅ Apply Guard Logic
+    messages = state.get("messages") or []
+    prev_guard = state.get("context_guard") or {}
+
     cleaned_messages = guard.process(messages)
-    
-    # ✅ Return metrics for observability
+
     return {
         "messages": cleaned_messages,
         "context_guard": {
+            **prev_guard,
             "status": guard.status(),
-            "applied": True,
+            "applied": len(cleaned_messages) < len(messages),
             "original_count": len(messages),
-            "cleaned_count": len(cleaned_messages)
-        }
+            "cleaned_count": len(cleaned_messages),
+            "recompact_attempts": int(prev_guard.get("recompact_attempts", 0)),
+        },
     }
 
-# --------------------------
-# 🤖 NODE 2: LLM Generation
-# --------------------------
-def llm_node(state: Dict[str, Any]) -> Dict[str, Any]:
-    """
-    SECOND NODE: Call LLM with Guard-Protected Messages
-    """
-    messages = state.get("messages", [])
-    
-    # ✅ Pass protected messages to LLM
-    from app.services.llm_service import call_llm  # Your existing LLM service
-    response = call_llm(messages)
-    
+
+async def llm_node(state: dict[str, Any]) -> dict[str, Any]:
+    """SECOND NODE: Call LLM with guard-protected messages."""
+    messages = state.get("messages") or []
+    prev_meta = state.get("metadata") or {}
+
+    try:
+        result = call_llm(messages)
+        response = await result if inspect.isawaitable(result) else result
+    except Exception as exc:
+        return {
+            "response": None,
+            "error": str(exc),
+            "metadata": {
+                **prev_meta,
+                "llm_called": True,
+                "input_message_count": len(messages),
+            },
+        }
+
     return {
         "response": response,
+        "error": None,
         "metadata": {
+            **prev_meta,
             "llm_called": True,
-            "input_message_count": len(messages)
-        }
+            "input_message_count": len(messages),
+        },
     }
 
-# --------------------------
-# ✅ NODE 3: Finalize Output
-# --------------------------
-def output_node(state: Dict[str, Any]) -> Dict[str, Any]:
-    """
-    FINAL NODE: Format response + attach guard info
-    """
+
+def output_node(state: dict[str, Any]) -> dict[str, Any]:
+    """FINAL NODE: Format response + attach guard info."""
     return {
-        "messages": state.get("messages", []),  # Preserve protected history
+        "messages": state.get("messages") or [],
         "response": state.get("response"),
-        "context_guard": state.get("context_guard", {}),
-        "success": state.get("error") is None
+        "context_guard": state.get("context_guard") or {},
+        "error": state.get("error"),
+        "success": state.get("error") is None,
     }
