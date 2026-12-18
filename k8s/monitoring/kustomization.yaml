@@ -8,3 +8,4 @@ resources:
   - prometheus.yaml
   - servicemonitor.yaml
   - prometheus-rules.yaml
+  - alertmanager.yaml
