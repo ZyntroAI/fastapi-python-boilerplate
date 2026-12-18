@@ -1,0 +1,38 @@
+
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+
+metadata:
+  name: fastapi-monitor
+  namespace: monitoring
+
+  labels:
+    monitoring: platform
+    app.kubernetes.io/name: fastapi
+    app.kubernetes.io/part-of: zyntroai-platform
+
+spec:
+  namespaceSelector:
+    matchNames:
+      - oauth-fastapi
+
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: fastapi
+
+  jobLabel: app.kubernetes.io/name
+
+  endpoints:
+    - port: http
+      path: /metrics
+      scheme: http
+      interval: 30s
+      scrapeTimeout: 10s
+
+      honorLabels: false
+
+      metricRelabelings:
+        - sourceLabels:
+            - __name__
+          regex: "go_.*|process_.*|python_.*"
+          action: keep
