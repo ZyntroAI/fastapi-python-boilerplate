@@ -1,35 +1,47 @@
+from __future__ import annotations
+
 import asyncio
 
-from fastapi import APIRouter, Request
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, HTTPException, Request, status
 from sqlalchemy import text
+
+from app.api.deps import get_redis, get_session_factory
 
 router = APIRouter(tags=["health"])
 
 
-@router.get("/healthz", include_in_schema=False)
+@router.get("/health")
 async def liveness() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@router.get("/readyz", include_in_schema=False)
-async def readiness(request: Request) -> JSONResponse:
-    async def _db() -> None:
-        async with request.app.state.engine.connect() as conn:
-            await conn.execute(text("SELECT 1"))
-
-    async def _redis() -> None:
-        if request.app.state.redis is not None:
-            await request.app.state.redis.ping()
-
+@router.get("/health/ready")
+async def readiness(request: Request) -> dict[str, str]:
     checks: dict[str, str] = {}
-    for name, probe in (("database", _db), ("redis", _redis)):
-        try:
-            async with asyncio.timeout(2):
-                await probe()
-            checks[name] = "ok"
-        except Exception:
-            checks[name] = "fail"  # no error detail leaks to the probe response
 
-    healthy = all(v == "ok" for v in checks.values())
-    return JSONResponse({"checks": checks}, status_code=200 if healthy else 503)
+    # Check DB
+    try:
+        session_factory = get_session_factory(request)
+        async with session_factory() as session:
+            await asyncio.wait_for(session.execute(text("SELECT 1")), timeout=2.0)
+        checks["database"] = "ok"
+    except Exception:
+        checks["database"] = "error"
+
+    # Check Redis (optional in debug)
+    redis = get_redis(request)
+    if redis is None:
+        checks["redis"] = "not_configured"
+    else:
+        try:
+            await asyncio.wait_for(redis.ping(), timeout=2.0)
+            checks["redis"] = "ok"
+        except Exception:
+            checks["redis"] = "error"
+
+    if checks["database"] != "ok" or checks["redis"] == "error":
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=checks,
+        )
+    return {"status": "ready", **checks}
