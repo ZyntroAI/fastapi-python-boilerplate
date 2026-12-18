@@ -1,0 +1,92 @@
+
+# Prometheus Operator instance
+apiVersion: monitoring.coreos.com/v1
+kind: Prometheus
+
+metadata:
+  name: zyntroai-prometheus
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: prometheus
+    app.kubernetes.io/part-of: zyntroai-platform
+
+spec:
+  replicas: 1
+
+  scrapeInterval: 30s
+  evaluationInterval: 30s
+
+  retention: 15d
+  retentionSize: 20GB
+
+  enableAdminAPI: false
+
+  serviceMonitorSelector:
+    matchLabels:
+      monitoring: platform
+
+  serviceMonitorNamespaceSelector: {}
+
+  podMonitorSelector:
+    matchLabels:
+      monitoring: platform
+
+  podMonitorNamespaceSelector: {}
+
+  ruleSelector:
+    matchLabels:
+      monitoring: platform
+
+  ruleNamespaceSelector: {}
+
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 2Gi
+
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 2000
+    fsGroup: 2000
+    seccompProfile:
+      type: RuntimeDefault
+
+  storage:
+    volumeClaimTemplate:
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 20Gi
+
+---
+# FastAPI ServiceMonitor
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+
+metadata:
+  name: fastapi-monitor
+  namespace: monitoring
+  labels:
+    monitoring: platform
+    app.kubernetes.io/name: fastapi
+
+spec:
+  namespaceSelector:
+    matchNames:
+      - oauth-fastapi
+
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: fastapi
+
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s
