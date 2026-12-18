@@ -1,0 +1,31 @@
+
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+metadata:
+  name: fastapi-base
+
+namespace: oauth-fastapi
+
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - secrets.yaml
+  - serviceaccount.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+  - hpa.yaml
+  - pdb.yaml
+  - networkpolicy.yaml
+
+commonLabels:
+  app.kubernetes.io/name: fastapi
+  app.kubernetes.io/part-of: fastapi-platform
+  app.kubernetes.io/managed-by: kustomize
+
+images:
+  - name: fastapi
+    newName: ghcr.io/zyntroai/fastapi-python-boilerplate
+    newTag: latest
+
