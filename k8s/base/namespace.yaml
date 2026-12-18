@@ -1,0 +1,17 @@
+
+apiVersion: v1
+kind: Namespace
+
+metadata:
+  name: oauth-fastapi
+
+  labels:
+    app.kubernetes.io/name: fastapi
+    app.kubernetes.io/part-of: fastapi-platform
+    app.kubernetes.io/managed-by: kustomize
+
+    environment: production
+
+  annotations:
+    description: "Namespace for ZyntroAI FastAPI backend workloads"
+    security-policy: "restricted"
