@@ -5,7 +5,6 @@ from typing import Annotated
 from uuid import UUID
 
 import httpx
-import jwt
 from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from redis.asyncio import Redis
@@ -13,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.auth.principal import Principal
 from app.config import Settings, get_settings
+from app.core.security import JWTError, decode_access_token
 from app.db.session import _validate_tenant_id, tenant_session
 from app.hooks.registry import HookRegistry
 from app.integrations.slack import SlackIntegration
@@ -54,12 +54,15 @@ def get_anthropic_client(request: Request) -> ClaudeClient | None:
     return getattr(request.app.state, "anthropic", None)
 
 
-
 def get_current_principal(
     request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
 ) -> Principal:
-    if credentials is None or credentials.scheme.lower() != "bearer" or not credentials.credentials:
+    if (
+        credentials is None
+        or credentials.scheme.lower() != "bearer"
+        or not credentials.credentials
+    ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Missing bearer token",
@@ -74,13 +77,14 @@ def get_current_principal(
         )
 
     try:
-        payload = jwt.decode(
-            credentials.credentials,
-            settings.secret_key,
-            algorithms=[settings.algorithm],
-        )
+        payload = decode_access_token(credentials.credentials)
         principal = Principal.from_verified_claims(payload)
-    except jwt.PyJWTError as exc:
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+    except JWTError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired token",
@@ -118,7 +122,9 @@ async def get_tenant_db(
 ) -> AsyncIterator[AsyncSession]:
     settings = get_app_settings(request)
     session_factory = get_session_factory(request)
-    async with tenant_session(session_factory, principal.tenant_id, settings=settings) as session:
+    async with tenant_session(
+        session_factory, principal.tenant_id, settings=settings
+    ) as session:
         yield session
 
 
