@@ -1,13 +1,13 @@
 # app/constants/api_paths.py
+from typing import Final
+
+
 class ApiPath:
-    USERS = "/users"
-    USER_BY_ID = "/users/{user_id}"
-    ORDERS = "/orders"
-    ORDER_BY_ID = "/orders/{order_id}"
-
-# usage
-from app.constants.api_paths import ApiPath
-
-@router.get(ApiPath.USER_BY_ID)
-async def get_user(user_id: int):
-    ...
+    HEALTH: Final = "/health"
+    AUTH: Final = "/auth"
+    USERS: Final = "/users"
+    USERS_ME: Final = "/me"
+    USER_BY_ID: Final = "/{user_id}"
+    ITEMS: Final = "/items"
+    ORDERS: Final = "/orders"
+    ORDER_BY_ID: Final = "/{order_id}"
