@@ -46,5 +46,5 @@ class Principal:
             tenant_id=UUID(claims["tenant_id"]),
             roles=frozenset(claims.get("roles", [])),
             scopes=frozenset(claims.get("scopes", [])),
-            agent_id=UUID(claims["agent_id"]) if "agent_id" in claims else None,
+            agent_id=UUID(claims["agent_id"]) if claims.get("agent_id") else None,
         )
