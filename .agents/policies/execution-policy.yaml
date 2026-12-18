@@ -1,0 +1,37 @@
+version: "1.0.0"
+
+defaults:
+  timeout_seconds: 30
+  max_retries: 0
+
+limits:
+  max_timeout_seconds: 120
+  max_retries: 3
+  max_input_properties: 100
+  max_text_chars: 20000
+
+execution:
+  mode: "allowlist"
+  allow_arbitrary_code: false
+  allow_shell: false
+  allow_subprocess: false
+  allow_network: false
+  allow_secret_access: false
+  require_task_validation: true
+  require_journal: true
+
+allowed_actions:
+  validate_payload:
+    task_type: "validation"
+    permission: "local.read"
+  summarize_text:
+    task_type: "text_processing"
+    permission: "local.read"
+
+approval_required_for:
+  - "filesystem.write"
+  - "database.write"
+  - "network.access"
+  - "deployment"
+  - "release"
+  - "pull_request.merge"
