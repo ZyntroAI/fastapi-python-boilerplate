@@ -1,3 +1,57 @@
+# FastAPI Python Boilerplate
+
+Async FastAPI boilerplate built with SQLAlchemy 2.x (PostgreSQL + Row-Level Security), PyJWT authentication, Redis-backed rate limiting, structured JSON logging, and pooled outbound HTTP / Anthropic clients.
+
+Repository: https://github.com/ZyntroAI/fastapi-python-boilerplate
+
+## Features
+
+- **Application Factory & Lifespan**: `app/main.py` (`create_app()`) with centralized resource management in `app/lifespan.py` (database engine, Redis, shared `httpx.AsyncClient`, `ClaudeClient`, Slack/Webhook integrations, and hook registry).
+- **Async PostgreSQL & RLS**: Single `DeclarativeBase` and engine factory in `app/db/session.py` with transaction-local `set_config` for Row-Level Security and statement timeouts in one round trip.
+- **Fail-Closed Authentication**: Unified PyJWT signing/verification in `app/core/security.py`, immutable `Principal` in `app/auth/principal.py`, and `CurrentPrincipal` / `SessionDep` / `require_roles` dependencies in `app/api/deps.py`.
+- **Atomic Rate Limiting**: `app/api/rate_limit.py` resolves client IPs only through trusted proxies and uses an atomic Redis `INCR` + `EXPIRE NX` pipeline.
+- **Structured JSON Logging**: Stdlib-only `app/logging_config.py` configured once at startup, including Uvicorn logger propagation.
+- **Centralized Constants & Config**: Typed Pydantic v2 `Settings` in `app/config.py` and shared constants under `app/constants/`.
+
+## Project Structure
+
+```text
+app/
+├── __init__.py
+├── main.py                  # create_app() factory and module-level `app`
+├── lifespan.py              # startup / shutdown lifecycle for shared clients
+├── config.py                # Pydantic v2 Settings and get_settings()
+├── logging_config.py        # structured JSON logging setup
+├── api/
+│   ├── deps.py              # CurrentPrincipal, SessionDep, require_roles, state getters
+│   ├── exception_handlers.py
+│   ├── rate_limit.py        # atomic Redis rate limiter + trusted proxy IP resolver
+│   └── v1/
+│       ├── api.py           # mounts v1 routers without duplicate prefixes
+│       └── endpoints/
+│           ├── auth.py      # /auth/login, /auth/session
+│           └── users.py     # /users/me, /users/{user_id}
+├── auth/
+│   └── principal.py         # immutable Principal dataclass (user_id, tenant_id, roles, scopes)
+├── constants/
+│   ├── __init__.py
+│   ├── api_paths.py
+│   ├── auth.py
+│   ├── db.py
+│   └── http.py
+├── core/
+│   ├── exceptions.py        # AppError, NotFoundError, ConflictError
+│   └── security.py          # PyJWT create/decode + bcrypt password hashing
+├── db/
+│   └── session.py           # canonical Base, engine, sessionmaker, tenant_session
+├── models/
+│   └── user.py              # User ORM model (id, email, hashed_password, is_active)
+├── schemas/
+│   ├── auth.py              # LoginRequest, TokenResponse, TokenPayload
+│   └── user.py              # UserCreate, UserUpdate, UserResponse
+└── services/
+    └── claude_client.py     # pooled async Claude REST / SSE client
+
 # Documentation Index
 
 > Project: ZyntroAI FastAPI Python Boilerplate  
