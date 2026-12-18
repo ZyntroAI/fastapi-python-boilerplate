@@ -34,11 +34,7 @@ configMapGenerator:
   - name: grafana-database-dashboards
     files:
       - database/postgresql-overview.json
-
-generatorOptions:
-  labels:
-    app.kubernetes.io/name: grafana
-    app.kubernetes.io/part-of: zyntroai-platform
+      - database/redis-overview.json
 
 generatorOptions:
   labels:
