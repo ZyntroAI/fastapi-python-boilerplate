@@ -1,3 +1,29 @@
+"""Deprecated shim: use app.db.session directly."""
+from app.db.session import (
+    Base,
+    _to_async_url,
+    _validate_tenant_id,
+    build_engine,
+    build_sessionmaker,
+    get_db,
+    get_session,
+    get_tenant_db,
+    tenant_session,
+)
+
+__all__ = [
+    "Base",
+    "_to_async_url",
+    "_validate_tenant_id",
+    "build_engine",
+    "build_sessionmaker",
+    "get_db",
+    "get_session",
+    "get_tenant_db",
+    "tenant_session",
+]
+
+
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
