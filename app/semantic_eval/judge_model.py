@@ -1,6 +1,7 @@
 from __future__ import annotations
+
 from dataclasses import dataclass
-from typing import Dict, Any
+
 from app.semantic_eval.scoring_rubric import SemanticScore
 
 
@@ -18,9 +19,6 @@ class JudgeResult:
 
 
 class JudgeModel:
-    def __init__(self):
-        pass
-
     def evaluate(self, request: JudgeRequest) -> JudgeResult:
         """
         In the real implementation, this calls a separate isolated judge provider.
