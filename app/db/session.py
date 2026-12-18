@@ -27,28 +27,42 @@ class Base(DeclarativeBase):
 
 
 def _on_after_begin(
+def _on_after_begin(
     session: Session,
     transaction: SessionTransaction,
     connection: Connection,
 ) -> None:
-    """Apply transaction-local RLS and statement timeout on every transaction start."""
+    """Apply transaction-local RLS and statement timeout in a single round trip."""
+    if connection.dialect.name != "postgresql":
+        return
+
     tenant_id = session.info.get(_TENANT_ID_KEY)
-    if tenant_id is not None:
+    timeout_ms = session.info.get(_STATEMENT_TIMEOUT_KEY)
+
+    if tenant_id is not None and timeout_ms is not None:
+        rls_param = session.info.get(_RLS_PARAM_KEY, "app.current_tenant_id")
+        connection.execute(
+            text(
+                "SELECT set_config(:param_name, :tenant_id, true), "
+                "set_config('statement_timeout', :timeout_ms, true)"
+            ),
+            {
+                "param_name": rls_param,
+                "tenant_id": str(tenant_id),
+                "timeout_ms": str(int(timeout_ms)),
+            },
+        )
+    elif tenant_id is not None:
         rls_param = session.info.get(_RLS_PARAM_KEY, "app.current_tenant_id")
         connection.execute(
             text("SELECT set_config(:param_name, :tenant_id, true)"),
             {"param_name": rls_param, "tenant_id": str(tenant_id)},
         )
-
-    timeout_ms = session.info.get(_STATEMENT_TIMEOUT_KEY)
-    if timeout_ms is not None:
+    elif timeout_ms is not None:
         connection.execute(
             text("SELECT set_config('statement_timeout', :timeout_ms, true)"),
             {"timeout_ms": str(int(timeout_ms))},
         )
-
-
-event.listen(Session, "after_begin", _on_after_begin)
 
 
 def _to_async_url(database_url: str) -> str:
