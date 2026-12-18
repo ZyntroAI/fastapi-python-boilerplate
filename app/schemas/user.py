@@ -1,20 +1,33 @@
-from pydantic import BaseModel, EmailStr
+from __future__ import annotations
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 class UserCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     email: EmailStr
-    password: str
+    password: str = Field(min_length=8)
 
 
-class UserRead(BaseModel):
+class UserUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr | None = None
+
+
+class UserResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     email: EmailStr
     is_active: bool
-    role: str
-
-    model_config = {"from_attributes": True}
 
 
-class Token(BaseModel):
+# Alias คงไว้เผื่อโค้ดเก่าที่ยัง import UserOut
+UserOut = UserResponse
+
+
+class TokenOut(BaseModel):
     access_token: str
-    token_type: str
+    token_type: str = "bearer"
