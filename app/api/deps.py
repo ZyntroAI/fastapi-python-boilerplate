@@ -54,11 +54,11 @@ def get_anthropic_client(request: Request) -> ClaudeClient | None:
     return getattr(request.app.state, "anthropic", None)
 
 
+
 def get_current_principal(
     request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
 ) -> Principal:
-    # เช็กว่ามี token ก่อนเสมอ (401 เป็น client error ไม่ขึ้นกับสถานะ server)
     if credentials is None or credentials.scheme.lower() != "bearer" or not credentials.credentials:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -79,36 +79,22 @@ def get_current_principal(
             settings.secret_key,
             algorithms=[settings.algorithm],
         )
+        principal = Principal.from_verified_claims(payload)
     except jwt.PyJWTError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired token",
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
-
-    sub = payload.get("sub")
-    tenant_id = payload.get("tenant_id")
-    if not sub or not tenant_id:
+    except (ValueError, TypeError) as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token missing required claims (sub, tenant_id)",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    try:
-        validated_tenant = _validate_tenant_id(str(tenant_id))
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid tenant_id claim",
+            detail="Invalid token claims",
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
 
-    raw_roles = payload.get("roles") or ()
-    roles = frozenset(str(r) for r in raw_roles) if isinstance(raw_roles, (list, tuple, set, frozenset)) else frozenset({str(raw_roles)})
-
-    request.state.tenant_id = str(validated_tenant)
-    return Principal(sub=str(sub), tenant_id=validated_tenant, roles=roles)
+    request.state.tenant_id = str(principal.tenant_id)
+    return principal
 
 
 CurrentPrincipal = Annotated[Principal, Depends(get_current_principal)]
@@ -116,7 +102,7 @@ CurrentPrincipal = Annotated[Principal, Depends(get_current_principal)]
 
 def require_roles(*required_roles: str) -> Callable[[Principal], Principal]:
     async def _checker(principal: CurrentPrincipal) -> Principal:
-        if not all(role in principal.roles for role in required_roles):
+        if not all(principal.has_role(role) for role in required_roles):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Insufficient permissions",
