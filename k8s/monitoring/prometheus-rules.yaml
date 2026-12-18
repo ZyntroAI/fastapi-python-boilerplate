@@ -172,3 +172,36 @@ spec:
           annotations:
             summary: "Prometheus configuration reload failed"
             description: "Prometheus failed to reload its configuration."
+
+- name: FastAPIErrorAlerts
+  interval: 30s
+  rules:
+    - alert: FastAPIHigh5xxErrorRate
+      expr: |
+        (
+          sum(rate(http_requests_total{status=~"5.."}[5m]))
+          /
+          clamp_min(sum(rate(http_requests_total[5m])), 1e-9)
+        ) > 0.05
+      for: 5m
+      labels:
+        severity: critical
+        service: fastapi
+      annotations:
+        summary: "FastAPI 5xx error rate is above 5%"
+        description: "Server error ratio has exceeded 5% for five minutes."
+
+    - alert: FastAPIHigh4xxErrorRate
+      expr: |
+        (
+          sum(rate(http_requests_total{status=~"4.."}[5m]))
+          /
+          clamp_min(sum(rate(http_requests_total[5m])), 1e-9)
+        ) > 0.20
+      for: 10m
+      labels:
+        severity: warning
+        service: fastapi
+      annotations:
+        summary: "FastAPI 4xx error rate is elevated"
+        description: "Client error ratio has exceeded 20% for ten minutes."
