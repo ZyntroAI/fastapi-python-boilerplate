@@ -201,3 +201,31 @@ spec:
       port: 3000
       targetPort: http
       protocol: TCP
+      
+      volumes:
+        - name: platform-dashboards
+          configMap:
+            name: grafana-platform-dashboards
+        - name: application-dashboards
+          configMap:
+            name: grafana-application-dashboards
+        - name: kubernetes-dashboards
+          configMap:
+            name: grafana-kubernetes-dashboards
+        - name: cost-dashboards
+          configMap:
+            name: grafana-cost-dashboards
+
+
+            - name: platform-dashboards
+              mountPath: /var/lib/grafana/dashboards/platform
+              readOnly: true
+            - name: application-dashboards
+              mountPath: /var/lib/grafana/dashboards/application
+              readOnly: true
+            - name: kubernetes-dashboards
+              mountPath: /var/lib/grafana/dashboards/kubernetes
+              readOnly: true
+            - name: cost-dashboards
+              mountPath: /var/lib/grafana/dashboards/cost
+              readOnly: true
