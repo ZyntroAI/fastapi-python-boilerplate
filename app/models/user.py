@@ -1,5 +1,6 @@
-from sqlalchemy import Column, Integer, String, Boolean
-from app.db.base import Base
+from sqlalchemy import Boolean, Column, Integer, String
+
+from app.db.session import Base
 
 
 class User(Base):
