@@ -6,7 +6,7 @@ class TaskBase(SQLModel):
     completed: bool = Field(default=False)
 
 
-class Task(TaskBase, table=T[span_18](start_span)[span_18](end_span)[span_20](start_span)[span_20](end_span)rue):
+class Task(TaskBase, table=True):
     id: int | None = Field(default=None, primary_key=True)
     owner_username: str = Field(index=True)
 
