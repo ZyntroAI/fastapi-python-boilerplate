@@ -2,7 +2,7 @@
   "name": "fastapi-python-boilerplate",
   "version": "1.0.0",
   "license": "MIT",
-  "private": true,
+  "private": false,
   "packageManager": "pnpm@9.15.0",
   "scripts": {
     "dev": "vercel dev",
