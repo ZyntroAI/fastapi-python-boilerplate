@@ -58,6 +58,18 @@ def _host_and_path(raw: str) -> tuple[str, str]:
     return parts.hostname or "", parts.path.lower()
 
 
+def _contains_python_org_host(raw: str) -> bool:
+    for token in raw.split():
+        candidate = token if "://" in token else f"//{token}"
+        try:
+            host = (urlsplit(candidate).hostname or "").lower()
+        except ValueError:
+            continue
+        if host == "python.org" or host.endswith(".python.org"):
+            return True
+    return False
+
+
 def detect_source(src: str | None) -> str:
     """Map an asset URL to the provider it came from.
 
@@ -77,7 +89,7 @@ def detect_source(src: str | None) -> str:
             return "FIG"
         if "fastapi" in lower:
             return "FastAPI"
-        if "python.org" in lower:
+        if _contains_python_org_host(raw):
             return "Python"
         if "zyntroai" in lower:
             return "ZyntroAI"
