@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zyntroai.com/schemas/pull-request-overview-v1.json",
+  "title": "CrystalCastle Pull Request Overview",
+  "description": "Pull request review and merge readiness report.",
+  "type": "object",
+  "required": [
+    "repository",
+    "number",
+    "title",
+    "state",
+    "author",
+    "url",
+    "base_branch",
+    "head_branch",
+    "head_sha",
+    "readiness",
+    "generated_at"
+  ],
+  "properties": {
+    "repository": {
+      "type": "string"
+    },
+    "number": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "title": {
+      "type": "string"
+    },
+    "state": {
+      "type": "string",
+      "enum": ["open", "closed"]
+    },
+    "author": {
+      "type": "string"
+    },
+    "url": {
+      "type": "string",
+      "format": "uri"
+    },
+    "base_branch": {
+      "type": "string"
+    },
+    "head_branch": {
+      "type": "string"
+    },
+    "head_sha": {
+      "type": "string"
+    },
+    "draft": {
+      "type": "boolean"
+    },
+    "mergeable": {
+      "type": ["boolean", "null"]
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/check"
+      }
+    },
+    "reviews": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/review"
+      }
+    },
+    "conversations": {
+      "type": "array"
+    },
+    "timeline": {
+      "type": "array"
+    },
+    "readiness": {
+      "$ref": "#/$defs/readiness"
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "metadata": {
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "check": {
+      "type": "object",
+      "required": ["name", "status"],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "conclusion": {
+          "type": ["string", "null"]
+        },
+        "details_url": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "review": {
+      "type": "object",
+      "required": ["reviewer", "state"],
+      "properties": {
+        "reviewer": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "submitted_at": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        }
+      }
+    },
+    "readiness": {
+      "type": "object",
+      "required": [
+        "status",
+        "blockers",
+        "warnings",
+        "required_approvals",
+        "actual_approvals",
+        "required_checks",
+        "failed_checks",
+        "pending_checks"
+      ],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "PASS",
+            "PENDING",
+            "FAIL",
+            "BLOCKED"
+          ]
+        },
+        "blockers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "required_approvals": {
+          "type": "integer"
+        },
+        "actual_approvals": {
+          "type": "integer"
+        },
+        "required_checks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "failed_checks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "pending_checks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unresolved_conversations": {
+          "type": ["integer", "null"]
+        }
+      }
+    }
+  }
+}
