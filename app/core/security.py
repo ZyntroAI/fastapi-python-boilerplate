@@ -1,46 +1,74 @@
+# app/core/security.py
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from typing import Final
 
 import jwt
-from jwt import PyJWTError as JWTError
+from jwt import PyJWTError as JWTError  # re-export ให้ `except JWTError` ยังใช้ได้
 from passlib.context import CryptContext
 
 from app.config import get_settings
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+__all__ = [
+    "JWTError",
+    "create_access_token",
+    "decode_access_token",
+    "get_password_hash",
+    "verify_password",
+]
+
+_ALLOWED_ALGORITHMS: Final[frozenset[str]] = frozenset({"HS256", "HS384", "HS512"})
+_MIN_SECRET_BYTES: Final[int] = 32
+_DEFAULT_TOKEN_TTL: Final[timedelta] = timedelta(minutes=15)
+_REQUIRED_CLAIMS: Final[tuple[str, ...]] = ("exp", "iat", "sub")
+
+_pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    return pwd_context.verify(plain_password, hashed_password)
+    return _pwd_context.verify(plain_password, hashed_password)
 
 
 def get_password_hash(password: str) -> str:
-    return pwd_context.hash(password)
+    return _pwd_context.hash(password)
+
+
+def _signing_config() -> tuple[str, str]:
+    """คืนค่า (secret, algorithm) หรือ fail ทันที"""
+    settings = get_settings()
+    secret = settings.secret_key
+    if not secret:
+        raise RuntimeError("secret_key is not configured")
+    if len(secret.encode("utf-8")) < _MIN_SECRET_BYTES:
+        raise RuntimeError(f"secret_key must be at least {_MIN_SECRET_BYTES} bytes")
+    algorithm = settings.algorithm
+    if algorithm not in _ALLOWED_ALGORITHMS:
+        raise RuntimeError(f"Unsupported JWT algorithm: {algorithm!r}")
+    return secret, algorithm
 
 
 def create_access_token(
-    data: dict[str, Any],
+    data: Mapping[str, object],
     expires_delta: timedelta | None = None,
 ) -> str:
-    settings = get_settings()
-    if not settings.secret_key:
-        raise RuntimeError("SECRET_KEY is not configured")
+    secret, algorithm = _signing_config()
+    now = datetime.now(timezone.utc)
+    claims: dict[str, object] = {
+        **data,  # ไม่แก้ dict ของ caller
+        "iat": int(now.timestamp()),
+        "exp": int((now + (expires_delta or _DEFAULT_TOKEN_TTL)).timestamp()),
+    }
+    return jwt.encode(claims, secret, algorithm=algorithm)
 
-    to_encode = data.copy()
-    expire = datetime.now(timezone.utc) + (expires_delta or timedelta(minutes=15))
-    to_encode.update({"exp": expire})
-    return jwt.encode(to_encode, settings.secret_key, algorithm=settings.algorithm)
 
-
-def decode_access_token(token: str) -> dict[str, Any]:
-    settings = get_settings()
-    if not settings.secret_key:
-        raise RuntimeError("SECRET_KEY is not configured")
-
-    return jwt.decode(
+def decode_access_token(token: str) -> dict[str, object]:
+    secret, algorithm = _signing_config()
+    payload: dict[str, object] = jwt.decode(
         token,
-        settings.secret_key,
-        algorithms=[settings.algorithm],
+        secret,
+        algorithms=[algorithm],
+        options={"require": list(_REQUIRED_CLAIMS)},
     )
+    return payload
