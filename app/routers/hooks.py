@@ -37,5 +37,6 @@ async def receive_hook(event: str, request: Request):
     results = await dispatch(event, payload, request)
     await event_store.mark_processed(hook_event)
 
-    logger.info("hook %s processed by %d handler(s)", event, len(results))
+    event_for_log = event.replace("\r", "").replace("\n", "")
+    logger.info("hook %s processed by %d handler(s)", event_for_log, len(results))
     return {"received": event, "handlers_run": len(results)}
