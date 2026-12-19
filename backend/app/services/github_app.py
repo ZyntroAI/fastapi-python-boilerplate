@@ -40,6 +40,12 @@ class GitHubAppClient:
         permissions: dict[str, str] | None = None,
     ) -> dict[str, Any]:
 
+        if not isinstance(installation_id, int) or isinstance(installation_id, bool):
+            raise ValueError("installation_id must be an integer")
+        if installation_id <= 0:
+            raise ValueError("installation_id must be a positive integer")
+
+        installation_id_str = str(installation_id)
         token = self.generate_jwt()
 
         payload: dict[str, Any] = {}
@@ -59,7 +65,7 @@ class GitHubAppClient:
         async with httpx.AsyncClient(timeout=20) as client:
             response = await client.post(
                 f"{self.API_URL}/app/installations/"
-                f"{installation_id}/access_tokens",
+                f"{installation_id_str}/access_tokens",
                 headers=headers,
                 json=payload,
             )
