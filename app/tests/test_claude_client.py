@@ -1,8 +1,8 @@
 # app/tests/test_claude_client.py
 """Tests for ClaudeClient retry, streaming, and error handling. No network access."""
 import httpx
-import pytest
 
+import pytest
 from app.services import claude_client as cc
 from app.services.claude_client import ClaudeAPIError, ClaudeClient
 
@@ -160,12 +160,12 @@ async def test_stream_error_event_raises():
 
 @pytest.mark.asyncio
 async def test_stream_http_error_is_not_retried():
-    handler, calls = scripted(httpx.Response(500, text="boom"))
+    handler, calls = scripted(httpx.Response(400, text="boom"))
     async with client_with(handler) as client:
         with pytest.raises(ClaudeAPIError) as exc:
             async for _ in client.stream_text(MESSAGES):
                 pass
-    assert exc.value.status_code == 500
+    assert exc.value.status_code == 400
     assert len(calls) == 1
 
 
@@ -222,3 +222,41 @@ async def test_send_message_non_json_raises():
 def test_rejects_empty_api_key():
     with pytest.raises(ValueError):
         ClaudeClient(api_key="   ")
+
+
+# Retry policy lock: pins which statuses RETRYABLE_STATUS retries on both paths.
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", [500, 502, 503, 529])
+async def test_send_message_retries_5xx_then_succeeds(status):
+    handler, calls = scripted(httpx.Response(status, text="busy"), httpx.Response(200, json=OK_JSON))
+    async with client_with(handler) as client:
+        result = await client.send_message(MESSAGES)
+    assert result == OK_JSON
+    assert len(calls) == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", [429, 500, 502, 503, 529])
+async def test_stream_retries_retryable_status_then_streams(status):
+    handler, calls = scripted(
+        httpx.Response(status, text="busy"),
+        httpx.Response(200, content=SSE_OK, headers=SSE_HEADERS),
+    )
+    async with client_with(handler) as client:
+        chunks = [chunk async for chunk in client.stream_text(MESSAGES)]
+    assert "".join(chunks) == "Hello"
+    assert len(calls) == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", [429, 500, 503, 529])
+async def test_stream_gives_up_after_max_attempts_on_retryable_status(status):
+    handler, calls = scripted(*[httpx.Response(status, text="busy") for _ in range(cc.MAX_ATTEMPTS)])
+    async with client_with(handler) as client:
+        with pytest.raises(ClaudeAPIError) as exc:
+            async for _ in client.stream_text(MESSAGES):
+                pass
+    assert exc.value.status_code == status
+    assert len(calls) == cc.MAX_ATTEMPTS
