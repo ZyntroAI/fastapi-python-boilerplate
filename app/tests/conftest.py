@@ -7,22 +7,23 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 # Must run before app.* is imported, because Settings() validates at import time.
 os.environ.setdefault("ENV", "test")
 os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://test:test@localhost:5432/test_db")
-os.environ.setdefault("JWT_SECRET", "test-only-secret-value-at-least-32-chars")
+os.environ.setdefault("SECRET_KEY", "test-only-secret-value-at-least-32-chars")
 
-import pytest  # noqa: E402
-import pytest_asyncio  # noqa: E402
-from fastapi import FastAPI  # noqa: E402
-from httpx import ASGITransport, AsyncClient  # noqa: E402
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine  # noqa: E402
-from sqlalchemy.pool import NullPool  # noqa: E402
+import pytest_asyncio
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
+from sqlalchemy.pool import NullPool
 
-from app.api.v1.endpoints import items  # noqa: E402
-from app.config import get_settings  # noqa: E402
-from app.core.exceptions import register_exception_handlers  # noqa: E402
-from app.core.security import create_access_token  # noqa: E402
-from app.db.session import Base, get_session  # noqa: E402
-from app.models.item import Item  # noqa: E402,F401  registers tables on Base.metadata
-from app.models.user import User  # noqa: E402
+import pytest
+from app.api.exception_handlers import register_exception_handlers
+from app.api.v1.endpoints import items
+from app.config import get_settings
+from app.core.security import create_access_token
+from app.api.deps import get_tenant_db  # noqa: E402
+from app.db.session import Base, get_session
+from app.models.item import Item  # noqa: F401  registers tables on Base.metadata
+from app.models.user import User
 
 TEST_DATABASE_URL = get_settings().database_url
 
@@ -54,7 +55,7 @@ async def db_session(engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
 @pytest_asyncio.fixture
 async def make_user(db_session: AsyncSession) -> Callable[..., Awaitable[User]]:
     async def _make(email: str, *, is_active: bool = True) -> User:
-        user = User(email=email, username=email, hashed_password="not-used-in-tests", is_active=is_active)
+        user = User(email=email, hashed_password="not-used-in-tests", is_active=is_active)
         db_session.add(user)
         await db_session.flush()
         return user
@@ -65,7 +66,7 @@ async def make_user(db_session: AsyncSession) -> Callable[..., Awaitable[User]]:
 @pytest.fixture
 def auth_for() -> Callable[..., dict[str, str]]:
     def _headers(user: User, *, tenant_id: str, roles: list[str] | None = None) -> dict[str, str]:
-        token = create_access_token(str(user.id), get_settings(), tenant_id=tenant_id, roles=roles or [])
+        token = create_access_token({"sub": str(user.id), "tenant_id": tenant_id, "roles": roles or [], "scopes": []})
         return {"Authorization": f"Bearer {token}"}
 
     return _headers
@@ -87,5 +88,6 @@ async def client(db_session: AsyncSession) -> AsyncIterator[AsyncClient]:
         yield db_session
 
     app.dependency_overrides[get_session] = _override_session
+    app.dependency_overrides[get_tenant_db] = _override_session  # endpoints resolve SessionDep through this
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
         yield ac
