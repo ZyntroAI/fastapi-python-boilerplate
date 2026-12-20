@@ -59,7 +59,8 @@ async def chat_stream(
                 yield _sse("delta", {"text": chunk})
             yield _sse("done", {})
         except UpstreamAIError as exc:
-            yield _sse("error", {"message": str(exc)})
+            logger.warning("claude_stream_upstream_error", exc_info=exc)
+            yield _sse("error", {"message": "Upstream service error"})
         except Exception:
             logger.exception("claude_stream_unexpected")
             yield _sse("error", {"message": "Internal error"})
