@@ -1,9 +1,11 @@
 
 import time
+import re
 import jwt
 import httpx
 
 from typing import Any
+from urllib.parse import quote
 
 
 class GitHubAppClient:
@@ -46,6 +48,9 @@ class GitHubAppClient:
             raise ValueError("installation_id must be a positive integer")
 
         installation_id_str = str(installation_id)
+        if re.fullmatch(r"[1-9]\d*", installation_id_str) is None:
+            raise ValueError("installation_id must contain only decimal digits")
+
         token = self.generate_jwt()
 
         payload: dict[str, Any] = {}
@@ -85,9 +90,12 @@ class GitHubAppClient:
             "X-GitHub-Api-Version": self.API_VERSION,
         }
 
+        owner_segment = quote(owner, safe="")
+        repo_segment = quote(repo, safe="")
+
         async with httpx.AsyncClient(timeout=20) as client:
             response = await client.get(
-                f"{self.API_URL}/repos/{owner}/{repo}/installation",
+                f"{self.API_URL}/repos/{owner_segment}/{repo_segment}/installation",
                 headers=headers,
             )
 
