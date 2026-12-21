@@ -1,11 +1,3 @@
-I recommend updating `README.md` into a more complete, production-oriented project document while preserving your existing implementation details and architecture.
-
-The revised version will retain the existing FastAPI, SQLAlchemy 2.x, PostgreSQL RLS, PyJWT, Redis, and Anthropic integration details, while improving installation instructions, architecture documentation, API reference, security guidance, development workflow, and deployment readiness.
-
-ผมจะรักษาโครงสร้างและพฤติกรรมที่ระบุไว้ใน README เดิม โดยไม่เพิ่มคำกล่าวอ้างว่า features หรือ tests ทำงานแล้ว หากยังไม่มีหลักฐานยืนยัน
-
-### Updated README.md
-
 # FastAPI Python Boilerplate
 
 **A modular, asynchronous, production-oriented FastAPI foundation for secure Python backend applications.**
