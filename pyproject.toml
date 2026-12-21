@@ -20,3 +20,25 @@ dev = [
     "ruff>=0.3.0",
     "httpx>=0.27.0"
 ]
+
+# pyproject.toml
+[tool.importlinter]
+root_package = "app"
+exclude_type_checking_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Layered architecture"
+type = "layers"
+layers = [
+    "app.api",
+    "app.services",
+    "app.repositories",
+    "app.domain",
+]
+broken_contract_guidance = "ห้าม import ย้อ[span_2](start_span)[span_2](end_span)นขึ้นเลเยอร์บน ให้ย้าย interface ไปไว้ที่ app.domain หรือส่งผ่าน service"
+
+[[tool.importlinter.contracts]]
+name = "No circular imports between sibling modules"
+type = "acyclic_siblings"
+ancestors = ["app.services"]
+
