@@ -1,0 +1,32 @@
+# lefthook.yml
+pre-commit:
+  parallel: true
+  commands:
+    py-lint:
+      glob: "*.py"
+      run: uvx ruff check --fix {staged_files}
+      stage_fixed: true
+    py-format:
+      glob: "*.py"
+      run: uvx ruff format {staged_files}
+      stage_fixed: true
+    js-lint:
+      glob: "*.{ts,tsx,js,jsx}"
+      run: npx eslint --fix {staged_files}
+      stage_fixed: true
+    js-format:
+      glob: "*.{ts,tsx,json,md}"
+      run: npx prettier --write {staged_files}
+      stage_fixed: true
+
+pre-push:
+  parallel: true
+  commands:
+    py-boundaries:
+      run: uvx lint-imports
+    py-deadcode:
+      run: uvx vulture src/
+    js-deadcode:
+      run: npx knip
+    js-deps:
+      run: npx depcruise --no-config --output-type err src
