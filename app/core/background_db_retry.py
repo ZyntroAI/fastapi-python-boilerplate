@@ -8,6 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 logger = logging.getLogger(__name__)
 
+def _sanitize_for_log(value: object) -> str:
+    return str(value).replace("\r", "").replace("\n", "")
+
 DbRetryStatus = Literal["rolled_back_and_retrying", "committed", "rolled_back_exhausted"]
 
 @dataclass(frozen=True)
@@ -53,9 +56,13 @@ async def run_db_retryable_job(
             did_rollback = True
             is_last = attempt >= max_attempts
             current: DbRetryStatus = "rolled_back_exhausted" if is_last else "rolled_back_and_retrying"
+            safe_job_name = _sanitize_for_log(job_name)
+            safe_parent_request_id = _sanitize_for_log(parent_request_id or "none")
+            safe_max_attempts = _sanitize_for_log(max_attempts)
+            safe_error = _sanitize_for_log(exc)
             logger.warning(
-                "DB retry job %s job=%s task_correlation_id=%s parent_request_id=%s attempt=%d/%d rolled_back=%s error=%s",
-                current, job_name, task_correlation_id, parent_request_id or "none", attempt, max_attempts, did_rollback, exc,
+                "DB retry job %s job=%s task_correlation_id=%s parent_request_id=%s attempt=%d/%s rolled_back=%s error=%s",
+                current, safe_job_name, task_correlation_id, safe_parent_request_id, attempt, safe_max_attempts, did_rollback, safe_error,
             )
             recorded_attempts.append(DbRetryAttemptRecord(
                 job_name=job_name, task_correlation_id=task_correlation_id,
