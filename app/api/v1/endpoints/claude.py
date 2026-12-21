@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from app.api.deps import CurrentUser
+from app.api.deps import CurrentPrincipal
 from app.api.rate_limit import rate_limit_by_ip
 from app.config import get_settings
 from app.services.claude import ClaudeService, UpstreamAIError
@@ -32,7 +32,7 @@ def get_claude(request: Request) -> ClaudeService:
         raise HTTPException(status_code=503, detail="AI provider not configured")
     return ClaudeService(
         request.app.state.anthropic,
-        default_model=get_settings().ANTHROPIC_DEFAULT_MODEL,
+        default_model=get_settings().anthropic_default_model,
     )
 
 
@@ -46,7 +46,7 @@ def _sse(event: str, data: dict) -> str:
 )
 async def chat_stream(
     body: ChatIn,
-    user: CurrentUser,
+    principal: CurrentPrincipal,
     claude: Annotated[ClaudeService, Depends(get_claude)],
 ) -> StreamingResponse:
     async def event_stream():
