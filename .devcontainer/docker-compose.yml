@@ -1,0 +1,30 @@
+services:
+  devcontainer:
+    # แบบใช้ Image สำเร็จรูป (หรือสลับเป็น build: ด้านล่างถ้ามี Dockerfile)
+    image: mcr.microsoft.com/devcontainers/base:ubuntu
+    # build:
+    #  [span_2](start_span)[span_2](end_span) context: .
+    #   dockerfile: Dockerfile
+
+    volumes:
+      # mount โฟลเดอร์แม่ของโปรเจกต์เข้าไปที่ /workspaces
+      - ../..:/workspaces:cached
+
+    # ทำให้ devcontainer ใช้เครือข่ายเดียวกับ db (เข้าถึง Postgres ผ่าน localhost ได้)
+    network_mode: service:db
+
+    # คง Container ให้ทำงานค้างไว้ ไม่ให้ปิดตัวเอง
+    command: sleep infinity
+
+  db:
+    image: postgres:latest
+    restart: unless-stopped
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_DB: postgres
+
+volumes:
+  postgres-data:
