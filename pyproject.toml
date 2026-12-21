@@ -35,7 +35,7 @@ layers = [
     "app.repositories",
     "app.domain",
 ]
-broken_contract_guidance = "ห้าม import ย้อ[span_2](start_span)[span_2](end_span)นขึ้นเลเยอร์บน ให้ย้าย interface ไปไว้ที่ app.domain หรือส่งผ่าน service"
+broken_contract_guidance = "ห้าม import ย้อนขึ้นเลเยอร์บน ให้ย้าย interface ไปไว้ที่ app.domain หรือส่งผ่าน service"
 
 [[tool.importlinter.contracts]]
 name = "No circular imports between sibling modules"
