@@ -20,10 +20,8 @@ export function detectSource(src: string | null | undefined): string {
     path = parsed.pathname.toLowerCase();
   } catch {
     const lower = raw.toLowerCase();
-    if (lower.includes("dola.ai")) return "Dola";
     if (lower.includes("hellofig")) return "FIG";
     if (lower.includes("fastapi")) return "FastAPI";
-    if (lower.includes("python.org")) return "Python";
     if (lower.includes("zyntroai")) return "ZyntroAI";
     return "Generic";
   }
