@@ -131,6 +131,32 @@ def _encode_path(path: str) -> str:
     return "/".join(urllib.parse.quote(seg, safe="") for seg in path.split("/"))
 
 
+def _validate_request_path(path: str) -> str:
+    """Validate outbound API path before URL construction.
+
+    This is a central SSRF/path-manipulation guard for all requests:
+    - must be an absolute API path (start with '/')
+    - must not contain NULs, backslashes, or traversal segments
+    """
+    if not isinstance(path, str) or not path:
+        raise ValueError("request path must be a non-empty string")
+    if "\x00" in path:
+        raise ValueError("request path contains a NUL byte")
+    if "\\" in path:
+        raise ValueError("request path must not contain backslashes")
+    if not path.startswith("/"):
+        raise ValueError("request path must start with '/'")
+
+    parsed = urllib.parse.urlsplit(path)
+    normalized = parsed.path.replace("\\", "/")
+    parts = [p for p in normalized.split("/") if p not in ("", ".")]
+    if any(p == ".." for p in parts):
+        raise ValueError("request path must not contain '..' segments")
+
+    # Preserve query/fragment exactly as supplied by internal callers.
+    return urllib.parse.urlunsplit(("", "", normalized, parsed.query, parsed.fragment))
+
+
 def build_patch_instruction(
     target_type: str,
     target: Any,
@@ -245,7 +271,8 @@ class ObsidianClient:
         params: Optional[Dict[str, Any]] = None,
         headers: Optional[Dict[str, str]] = None,
     ) -> Response:
-        url = f"{self.base_url}{path}"
+        safe_path = _validate_request_path(path)
+        url = f"{self.base_url}{safe_path}"
         if params:
             url += "?" + urllib.parse.urlencode(params)
         hdrs: Dict[str, str] = {"Authorization": f"Bearer {self._api_key}"}
