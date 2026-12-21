@@ -828,17 +828,3 @@ Repository: https://github.com/ZyntroAI/fastapi-python-boilerplate
 ---
 
 **Built with FastAPI, Python, PostgreSQL, Redis, and SQLAlchemy.**
-
-### ข้อเสนอแนะก่อน Merge
-
-ผมแนะนำให้ตรวจสอบ 5 จุดก่อนนำ README นี้ไปใช้จริง:
-
-| Priority | รายการ         | เหตุผล                                       |
-| -------- | -------------- | -------------------------------------------- |
-| High     | Python version | ตรวจสอบ requires-python กับ requirements.txt |
-| High     | Docker         | ตรวจสอบ Dockerfile และ entrypoint จริง       |
-| High     | API endpoints  | ตรวจสอบ route registration                   |
-| High     | RLS            | ตรวจสอบ migration และ database roles         |
-| Medium   | License        | ตรวจสอบไฟล์ LICENSE ก่อนแสดง badge           |
-
-Next recommended step: ปรับ README ให้สอดคล้องกับ `.github/workflows/ci.yml`, `requirements.txt`, `Dockerfile` และโครงสร้าง `.agents/` จริง เพื่อให้เอกสารเป็น Single Source of Truth สำหรับทั้ง Developers และ AI Coding Agents.
