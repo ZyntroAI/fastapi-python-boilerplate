@@ -9,6 +9,7 @@ Bundles all four equal modules behind one ASGI app:
 from __future__ import annotations
 
 import io
+import logging
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import StreamingResponse
@@ -24,6 +25,8 @@ from .billing import (
 from .config import Settings, get_settings
 from .db import get_db, init_db
 from .repository import create_program, get_program, list_programs
+
+logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="Program Management Backend",
@@ -111,8 +114,9 @@ def csv_validate(body: ProgramRowsIn) -> dict:
     for idx, raw in enumerate(body.rows):
         try:
             pm_csv.ProgramRow(**raw)
-        except Exception as exc:
-            errors.append({"row": idx, "error": str(exc)})
+        except Exception:
+            logger.exception("CSV row validation failed at row %s", idx)
+            errors.append({"row": idx, "error": "Invalid row data"})
     return {"valid": not errors, "errors": errors, "count": len(body.rows)}
 
 
