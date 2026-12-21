@@ -50,6 +50,7 @@ class GitHubAppClient:
         installation_id_str = str(installation_id)
         if re.fullmatch(r"[1-9]\d*", installation_id_str) is None:
             raise ValueError("installation_id must contain only decimal digits")
+        installation_id_segment = quote(installation_id_str, safe="")
 
         token = self.generate_jwt()
 
@@ -70,7 +71,7 @@ class GitHubAppClient:
         async with httpx.AsyncClient(timeout=20) as client:
             response = await client.post(
                 f"{self.API_URL}/app/installations/"
-                f"{installation_id_str}/access_tokens",
+                f"{installation_id_segment}/access_tokens",
                 headers=headers,
                 json=payload,
             )
