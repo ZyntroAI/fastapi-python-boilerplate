@@ -7,9 +7,13 @@ import productRoutes from "./routes/product.routes.js";
 export function createApp() {
   const app = express();
 
+  const allowedOrigins = process.env.CORS_ORIGIN?.split(",")
+    .map((o) => o.trim())
+    .filter((o) => o.length > 0);
+
   app.use(
     cors({
-      origin: process.env.CORS_ORIGIN?.split(",").map((o) => o.trim()) ?? true,
+      origin: allowedOrigins && allowedOrigins.length > 0 ? allowedOrigins : false,
       credentials: true,
     }),
   );
