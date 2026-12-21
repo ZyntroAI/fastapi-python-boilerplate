@@ -1,0 +1,1 @@
+{ "$schema": "http://json-schema.org/draft/2020-12/schema", "title": "Enterprise Repo Policy", "type": "object", "required": ["classification", "approval_required"], "properties": { "classification": {"enum": ["public", "internal", "confidential"]}, "branch_protection": {"type": "boolean"}, "scan_on_push": {"type": "boolean"} } }  
