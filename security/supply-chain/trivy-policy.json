@@ -1,0 +1,143 @@
+
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "policy_version": "2.0.0",
+  "policy_id": "ZYNTRO-SC-TRIVY-001",
+  "name": "ZyntroAI Trivy Supply Chain Security Policy",
+  "description": "Central policy for validating Trivy GitHub Actions, workflow references, scanner configuration, and supply chain audit reports.",
+  "enabled": true,
+
+  "metadata": {
+    "owner": "ZyntroAI",
+    "scope": [
+      ".github/workflows",
+      "scripts/supply-chain",
+      "security/supply-chain",
+      "reports/security/trivy-supply-chain"
+    ],
+    "maintained_by": "security-team",
+    "last_reviewed": "2026-12-21"
+  },
+
+  "enforcement": {
+    "default_mode": "enforce",
+    "failure_status": "FAIL",
+    "unknown_status": "PENDING",
+    "allow_unverified_references": false,
+    "allow_mutable_references": false,
+    "allow_empty_audit": false,
+    "fail_on_policy_violation": true
+  },
+
+  "action_pinning": {
+    "enabled": true,
+    "required_reference_type": "commit_sha",
+    "required_sha_length": 40,
+    "allow_tags": false,
+    "allow_branches": false,
+    "allow_short_sha": false,
+    "allow_local_actions": true,
+    "validate_local_action_source": true,
+
+    "protected_actions": [
+      "aquasecurity/trivy-action"
+    ],
+
+    "blocked_references": [
+      "main",
+      "master",
+      "latest",
+      "develop"
+    ]
+  },
+
+  "docker_actions": {
+    "enabled": true,
+    "require_digest": true,
+    "digest_algorithm": "sha256",
+    "required_digest_length": 64,
+    "allow_mutable_tags": false
+  },
+
+  "trivy": {
+    "enabled": true,
+
+    "scan_types": [
+      "vuln",
+      "misconfig",
+      "secret"
+    ],
+
+    "severity": [
+      "CRITICAL",
+      "HIGH",
+      "MEDIUM",
+      "LOW"
+    ],
+
+    "exit_code": 1,
+
+    "ignore_unfixed": false,
+
+    "require_config_validation": true,
+    "require_ignore_file_review": true,
+    "require_version_visibility": true
+  },
+
+  "severity_policy": {
+    "CRITICAL": {
+      "action": "FAIL"
+    },
+    "HIGH": {
+      "action": "FAIL"
+    },
+    "MEDIUM": {
+      "action": "PENDING"
+    },
+    "LOW": {
+      "action": "PASS"
+    },
+    "INFO": {
+      "action": "PASS"
+    },
+    "UNKNOWN": {
+      "action": "PENDING"
+    }
+  },
+
+  "audit_requirements": {
+    "require_action_pin_audit": true,
+    "require_trivy_config_audit": true,
+    "require_script_validation": true,
+    "require_report_generation": true,
+    "require_unique_check_ids": true,
+    "require_unique_finding_ids": true,
+    "require_timestamp": true,
+    "require_execution_metadata": true
+  },
+
+  "reporting": {
+    "enabled": true,
+    "format": "json",
+    "schema_version": "1.0.0",
+    "output_path": "reports/security/trivy-supply-chain/audit.json",
+    "include_checks": true,
+    "include_findings": true,
+    "include_execution_metadata": true,
+    "include_severity_counts": true,
+    "github_summary": true,
+    "github_annotations": true,
+    "retention_days": 14
+  },
+
+  "ci": {
+    "fail_on_status": [
+      "FAIL"
+    ],
+    "strict_pending": false,
+    "timeout_minutes": 10,
+    "permissions": {
+      "contents": "read"
+    }
+  }
+}
