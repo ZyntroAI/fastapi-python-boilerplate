@@ -1,0 +1,34 @@
+
+{
+  "checks": [
+    {
+      "id": "TRIVY-ACTION-001",
+      "name": "Trivy Action SHA Pinning",
+      "status": "PASS",
+      "message": "All Trivy actions use immutable commit references."
+    },
+    {
+      "id": "TRIVY-CONFIG-001",
+      "name": "Trivy Configuration",
+      "status": "PASS",
+      "message": "Configuration validation completed."
+    },
+    {
+      "id": "TRIVY-SCRIPT-001",
+      "name": "Supply Chain Script Audit",
+      "status": "PENDING",
+      "message": "Script audit has not been executed."
+    }
+  ],
+  "findings": [
+    {
+      "id": "TRIVY-FINDING-001",
+      "title": "Example mutable action reference",
+      "severity": "HIGH",
+      "status": "FAIL",
+      "file": ".github/workflows/security.yml",
+      "line": 24,
+      "recommendation": "Replace mutable references with verified commit SHAs."
+    }
+  ]
+}
