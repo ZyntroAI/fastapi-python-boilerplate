@@ -71,3 +71,39 @@ class ExternalIntegrationError(AppError):
     status_code = 502
     error_type = "https://errors.zyntro.ai/external-integration"
     title = "External Integration Error"
+
+
+class NotFoundError(AppError):
+    status_code = 404
+    error_type = "https://errors.zyntro.ai/not-found"
+    title = "Not Found"
+
+
+class ConflictError(AppError):
+    status_code = 409
+    error_type = "https://errors.zyntro.ai/conflict"
+    title = "Conflict"
+
+
+class ApiKeyError(AppError):
+    status_code = 401
+    error_type = "https://errors.zyntro.ai/invalid-api-key"
+    title = "Invalid API Key"
+
+
+class QuotaExceededError(AppError):
+    status_code = 429
+    error_type = "https://errors.zyntro.ai/quota-exceeded"
+    title = "Monthly Quota Exceeded"
+
+
+class BillingConfigError(AppError):
+    status_code = 503
+    error_type = "https://errors.zyntro.ai/billing-not-configured"
+    title = "Billing Not Configured"
+
+
+class WebhookRejectedError(AppError):
+    status_code = 400
+    error_type = "https://errors.zyntro.ai/webhook-rejected"
+    title = "Webhook Rejected"
