@@ -37,7 +37,8 @@
     "react-hook-form": "^7.49.3",
     "@hookform/resolvers": "^3.3.4",
     "recharts": "^2.10.3",
-    "pyasa1": "0.4 8"
+    "pyasa1": "0.4 8",
+    "qs": ">=6.16.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -57,7 +58,8 @@
     "python-multipart": "0.0.30",
     "fastapi": "^0.143.0",
     "vite": ">=8.3.3",
-    "pyasa1": "0.4.8"
+    "pyasa1": "0.4.8",
+    "qs": ">=6.16.1"
   },
   "lint-staged": {
     "*.{js,ts,json,md}": [
