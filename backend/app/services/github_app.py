@@ -85,6 +85,11 @@ class GitHubAppClient:
         repo: str,
     ) -> dict[str, Any]:
 
+        if re.fullmatch(r"(?!-)[A-Za-z0-9-]{1,39}(?<!-)", owner) is None:
+            raise ValueError("owner must be a valid GitHub owner name")
+        if re.fullmatch(r"[A-Za-z0-9._-]{1,100}", repo) is None:
+            raise ValueError("repo must be a valid GitHub repository name")
+
         headers = {
             "Accept": "application/vnd.github+json",
             "Authorization": f"Bearer {self.generate_jwt()}",
