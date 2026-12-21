@@ -1,10 +1,12 @@
 # app/services/user_service.py
 from __future__ import annotations
 
+import asyncio
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.security import hash_password
+from app.core.security import get_password_hash
 from app.models.user import User
 from app.schemas.user import UserUpdate
 
@@ -24,7 +26,8 @@ async def update_user(session: AsyncSession, user: User, data: UserUpdate) -> Us
     for field in _PRIVILEGED_FIELDS:  # a generic PATCH must never set privileged fields
         changes.pop(field, None)
     if password := changes.pop("password", None):
-        user.hashed_password = await hash_password(password)
+        # bcrypt is CPU-bound: run it in a worker thread so the event loop stays responsive
+        user.hashed_password = await asyncio.to_thread(get_password_hash, password)
     for field, value in changes.items():
         setattr(user, field, value)
     await session.commit()
