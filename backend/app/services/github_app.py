@@ -20,6 +20,12 @@ class GitHubAppClient:
         self.app_id = app_id
         self.private_key = private_key
 
+    @staticmethod
+    def _safe_path_segment(value: str, pattern: str, error_message: str) -> str:
+        if re.fullmatch(pattern, value) is None:
+            raise ValueError(error_message)
+        return quote(value, safe="")
+
     def generate_jwt(self) -> str:
         now = int(time.time())
 
@@ -85,10 +91,16 @@ class GitHubAppClient:
         repo: str,
     ) -> dict[str, Any]:
 
-        if re.fullmatch(r"(?!-)[A-Za-z0-9-]{1,39}(?<!-)", owner) is None:
-            raise ValueError("owner must be a valid GitHub owner name")
-        if re.fullmatch(r"[A-Za-z0-9._-]{1,100}", repo) is None:
-            raise ValueError("repo must be a valid GitHub repository name")
+        owner_segment = self._safe_path_segment(
+            owner,
+            r"(?!-)[A-Za-z0-9-]{1,39}(?<!-)",
+            "owner must be a valid GitHub owner name",
+        )
+        repo_segment = self._safe_path_segment(
+            repo,
+            r"[A-Za-z0-9._-]{1,100}",
+            "repo must be a valid GitHub repository name",
+        )
 
         headers = {
             "Accept": "application/vnd.github+json",
@@ -96,12 +108,14 @@ class GitHubAppClient:
             "X-GitHub-Api-Version": self.API_VERSION,
         }
 
-        owner_segment = quote(owner, safe="")
-        repo_segment = quote(repo, safe="")
+        base_url = httpx.URL(self.API_URL)
+        request_url = base_url.join(
+            f"/repos/{owner_segment}/{repo_segment}/installation"
+        )
 
         async with httpx.AsyncClient(timeout=20) as client:
             response = await client.get(
-                f"{self.API_URL}/repos/{owner_segment}/{repo_segment}/installation",
+                request_url,
                 headers=headers,
             )
 
