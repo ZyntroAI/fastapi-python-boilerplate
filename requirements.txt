@@ -13,7 +13,7 @@ python-multipart==0.0.36
 psycopg2-binary==2.9.13
 asyncpg==0.32.0
 redis==8.2.1
-anthropic==0.34.2
+anthropic==2.22.0
 python-dotenv==1.2.4
 pytest-asyncio==1.5.0
 httpx==0.29.0
