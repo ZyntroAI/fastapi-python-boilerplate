@@ -57,3 +57,151 @@ if __name__ == "__main__":
  * เริ่มจาก state machine เล็กๆ แค่ loop เข้าเกม → รับรางวัล → กดเริ่มรอบ → จบเกม ให้เสถียรก่อน
  * เก็บ screenshot + label ของปุ่มสำคัญแยกเป็นไฟล์ config (อย่าฮาร์ดโค้ดพิกัดดิบๆ)
  * ใส่ timeout / fallback (เช่น ถ้าไม่เจอปุ่มเดิมเกิน 15 วินาที ให้กด back หรือรีเฟรช state)
+from __future__ import annotations
+
+import argparse
+import random
+import subprocess
+import time
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+
+def run_adb(args: list[str], serial: str | None = None, timeout: float = 10.0) -> bytes:
+    cmd = ["adb"]
+    if serial:
+        cmd.extend(["-s", serial])
+    cmd.extend(args)
+    proc = subprocess.run(cmd, capture_output=True, timeout=timeout, check=True)
+    return proc.stdout
+
+
+def capture_frame(serial: str | None = None) -> np.ndarray:
+    """Capture a raw PNG from ADB and decode it into a BGR OpenCV image."""
+    raw_png = run_adb(["exec-out", "screencap", "-p"], serial=serial, timeout=8.0)
+    arr = np.frombuffer(raw_png, dtype=np.uint8)
+    frame = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+    if frame is None:
+        raise RuntimeError("Failed to decode PNG from adb screencap")
+    return frame
+
+
+def find_template(
+    frame: np.ndarray,
+    template: np.ndarray,
+    threshold: float = 0.85,
+) -> tuple[int, int, float] | None:
+    """Return center (x, y) and confidence if template matches above threshold."""
+    fh, fw = frame.shape[:2]
+    th, tw = template.shape[:2]
+    if th > fh or tw > fw:
+        return None
+
+    res = cv2.matchTemplate(frame, template, cv2.TM_CCOEFF_NORMED)
+    _, max_val, _, max_loc = cv2.minMaxLoc(res)
+    if max_val < threshold:
+        return None
+
+    cx = max_loc[0] + tw // 2
+    cy = max_loc[1] + th // 2
+    return cx, cy, float(max_val)
+
+
+def tap_jittered(
+    x: int,
+    y: int,
+    radius_px: int = 6,
+    serial: str | None = None,
+    dry_run: bool = False,
+) -> tuple[int, int]:
+    """Tap near (x, y) with small bounded jitter to avoid exact pixel repetition."""
+    jx = x + random.randint(-radius_px, radius_px)
+    jy = y + random.randint(-radius_px, radius_px)
+    if dry_run:
+        print(f"[dry-run] tap ({jx}, {jy}) from target ({x}, {y})")
+        return jx, jy
+
+    run_adb(["shell", "input", "tap", str(jx), str(jy)], serial=serial, timeout=5.0)
+    return jx, jy
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Safe ADB + OpenCV button tap loop")
+    parser.add_argument("--serial", default=None, help="ADB device serial (e.g. emulator-5554)")
+    parser.add_argument("--template", required=True, type=Path, help="Path to button PNG template")
+    parser.add_argument("--threshold", type=float, default=0.86, help="Match confidence threshold")
+    parser.add_argument("--cooldown", type=float, default=2.0, help="Min seconds between taps")
+    parser.add_argument("--poll-interval", type=float, default=1.0, help="Seconds between scans")
+    parser.add_argument("--max-taps", type=int, default=20, help="Stop after N taps (safety cap)")
+    parser.add_argument(
+        "--stall-timeout",
+        type=float,
+        default=30.0,
+        help="Stop if no match occurs for this many seconds",
+    )
+    parser.add_argument("--dry-run", action="store_true", help="Log taps without sending ADB input")
+    args = parser.parse_args()
+
+    template = cv2.imread(str(args.template), cv2.IMREAD_COLOR)
+    if template is None:
+        raise FileNotFoundError(f"Could not read template image: {args.template}")
+
+    taps = 0
+    last_tap_time = 0.0
+    last_match_time = time.monotonic()
+
+    print(
+        f"Starting loop: template={args.template} threshold={args.threshold} "
+        f"max_taps={args.max_taps} dry_run={args.dry_run}"
+    )
+
+    try:
+        while taps < args.max_taps:
+            now = time.monotonic()
+
+            if now - last_match_time > args.stall_timeout:
+                print(f"Stopping: no match for {args.stall_timeout:.1f}s (possible dialog/stuck state)")
+                break
+
+            try:
+                frame = capture_frame(serial=args.serial)
+            except (subprocess.SubprocessError, RuntimeError) as exc:
+                print(f"Capture error: {exc}; retrying...")
+                time.sleep(args.poll_interval)
+                continue
+
+            match = find_template(frame, template, threshold=args.threshold)
+            if match is None:
+                time.sleep(args.poll_interval)
+                continue
+
+            cx, cy, score = match
+            last_match_time = now
+
+            if now - last_tap_time < args.cooldown:
+                time.sleep(args.poll_interval)
+                continue
+
+            tx, ty = tap_jittered(cx, cy, serial=args.serial, dry_run=args.dry_run)
+            taps += 1
+            last_tap_time = time.monotonic()
+            print(f"[{taps}/{args.max_taps}] score={score:.3f} tapped=({tx}, {ty})")
+
+            # Small human-like pause after input
+            time.sleep(random.uniform(0.35, 0.9) + args.poll_interval)
+
+    except KeyboardInterrupt:
+        print("\nStopped by user (Ctrl+C).")
+
+    print(f"Done. Total taps: {taps}")
+
+
+if __name__ == "__main__":
+    main()
+
+How to run & guardrails
+ * Dependencies: pip install opencv-python numpy and ensure adb devices shows your target device/emulator.
+ * Template prep: Crop the button at the exact resolution and DPI your loop will capture; grayscale matching is also worth testing if semi-transparent overlays shift RGB values.
+ * Safety valves built in: --max-taps caps runaway loops, --stall-timeout exits on unexpected popups/loading screens, --cooldown prevents double-tapping transitions, and --dry-run lets you verify coordinates before sending input tap.
