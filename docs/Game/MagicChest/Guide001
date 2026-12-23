@@ -1,0 +1,59 @@
+เขียนได้ในเชิงเทคนิคครับ แต่ความยากและ "ความคุ้มค่า" ขึ้นอยู่กับว่าคุณหมายถึง Auto-clicker / UI Automation (อ่านภาพหน้าจอแล้วกด/ลาก) หรือ Bot เชิงกลยุทธ์ (ตัดสินใจคอมพ์, เศรษฐกิจ, ตำแหน่งวางตัว) และในทางปฏิบัติมีข้อจำกัดเรื่อง ToS / Anti-cheat ของเกมด้วย
+1. ทางเลือกในการเขียนโค้ด (จากง่ายไปยาก)
+ * ระดับ 1: Macro / Auto-Clicker (ง่ายสุด แต่โง่สุด)
+   * บันทึกพิกัดคลิก/ลากซ้ำๆ เช่น รับรางวัล, กดเริ่มแมตช์, กดปุ่มยืนยัน
+   * ใช้ได้แค่ฟาร์มซ้ำๆ ที่ UI ไม่เปลี่ยน ไม่เหมาะกับการเล่นโหมดแข่งขันจริง
+ * ระดับ 2: Computer Vision + Input Automation (ใช้งานจริงได้ระดับหนึ่ง)
+   * จับภาพหน้าจอ (เช่น บน Emulator/PC หรือ Android ผ่าน ADB) → ใช้ Template matching หรือ OCR/YOLO อ่านชื่อตัวละคร, ทอง, เลือด → ส่งคำสั่งคลิก/ลาก
+   * ข้อเสีย: พังง่ายเมื่อแพตช์เปลี่ยน, ความละเอียดจอเปลี่ยน, เอฟเฟกต์บัง UI, หรือมี pop-up แทรก
+ * ระดับ 3: State-based / Policy Bot (ยากสุด)
+   * แปลงสถานะเกมเป็น state แล้วใช้กฎ (Rule-based) หรือ RL/Imitation Learning เลือกโรล/วางตำแหน่ง
+   * สำหรับเกมแนว auto-battler / chest-style ที่สุ่มร้านค้าและมีปฏิสัมพันธ์กับผู้เล่นอื่น บอทมักไปได้แค่ระดับ "พอเล่นจบ/ฟาร์มได้" ไม่ค่อยเก่งเท่าคนคิดสดในแรงก์สูง
+2. ความเสี่ยงที่ต้องรู้ก่อนทำ
+ * Anti-cheat / Ban: การจำลอง input อัตโนมัติหรือเจาะ traffic/memory เสี่ยงโดนแบนบัญชี (โดยเฉพาะถ้าแตะฝั่ง network/client modification)
+ * ความเสถียร: เกมมือถือ/ออนไลน์มักมีระบบสุ่มตำแหน่งปุ่ม, ดีเลย์โหลดไม่เท่ากัน, หรือ captcha/dialog ที่ทำให้สคริปต์ค้าง
+3. โครงร่างตัวอย่าง (Python แนว Vision + ADB / Screen Loop)
+ถ้าจะทำเพื่อศึกษาหรือทดสอบในสภาพแวดล้อมที่อนุญาต ให้แยกเป็น loop ชัดเจนแบบนี้:
+import time
+from dataclasses import dataclass
+
+@dataclass
+class GameState:
+    gold: int = 0
+    round_num: int = 0
+    in_combat: bool = False
+
+def capture_screen():
+    # TODO: ดึงภาพจาก emulator / scrcpy / adb screencap
+    return None
+
+def parse_state(frame) -> GameState:
+    # TODO: crop โซนทอง/รอบ/สถานะ แล้วทำ OCR หรือ template match
+    return GameState()
+
+def decide_action(state: GameState) -> str:
+    if state.in_combat:
+        return "WAIT"
+    if state.gold >= 50:
+        return "LEVEL_UP_OR_ROLL"
+    return "SAVE"
+
+def execute_action(action: str):
+    # TODO: map action เป็นพิกัด tap/drag แบบมี jitter เล็กน้อย
+    print("ACTION:", action)
+
+def main():
+    while True:
+        frame = capture_screen()
+        state = parse_state(frame)
+        action = decide_action(state)
+        execute_action(action)
+        time.sleep(1.0)
+
+if __name__ == "__main__":
+    main()
+
+4. แนวทางเริ่มต้นที่แนะนำ
+ * เริ่มจาก state machine เล็กๆ แค่ loop เข้าเกม → รับรางวัล → กดเริ่มรอบ → จบเกม ให้เสถียรก่อน
+ * เก็บ screenshot + label ของปุ่มสำคัญแยกเป็นไฟล์ config (อย่าฮาร์ดโค้ดพิกัดดิบๆ)
+ * ใส่ timeout / fallback (เช่น ถ้าไม่เจอปุ่มเดิมเกิน 15 วินาที ให้กด back หรือรีเฟรช state)
