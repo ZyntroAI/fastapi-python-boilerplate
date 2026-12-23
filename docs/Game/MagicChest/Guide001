@@ -205,3 +205,252 @@ How to run & guardrails
  * Dependencies: pip install opencv-python numpy and ensure adb devices shows your target device/emulator.
  * Template prep: Crop the button at the exact resolution and DPI your loop will capture; grayscale matching is also worth testing if semi-transparent overlays shift RGB values.
  * Safety valves built in: --max-taps caps runaway loops, --stall-timeout exits on unexpected popups/loading screens, --cooldown prevents double-tapping transitions, and --dry-run lets you verify coordinates before sending input tap.
+from __future__ import annotations
+
+import argparse
+import random
+import subprocess
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+
+@dataclass(frozen=True)
+class Rect:
+    """Normalized [0.0, 1.0] region of interest: (x0, y0, x1, y1)."""
+
+    x0: float
+    y0: float
+    x1: float
+    y1: float
+
+    def to_pixels(self, width: int, height: int) -> tuple[int, int, int, int]:
+        px0 = max(0, min(width, int(self.x0 * width)))
+        py0 = max(0, min(height, int(self.y0 * height)))
+        px1 = max(px0 + 1, min(width, int(self.x1 * width)))
+        py1 = max(py0 + 1, min(height, int(self.y1 * height)))
+        return px0, py0, px1, py1
+
+
+def parse_roi(raw: str | None) -> Rect | None:
+    if not raw:
+        return None
+    parts = [float(p.strip()) for p in raw.split(",")]
+    if len(parts) != 4:
+        raise ValueError("ROI must be 'x0,y0,x1,y1' in normalized [0, 1] coords")
+    x0, y0, x1, y1 = parts
+    if not (0.0 <= x0 < x1 <= 1.0 and 0.0 <= y0 < y1 <= 1.0):
+        raise ValueError("ROI coordinates must satisfy 0 <= x0 < x1 <= 1 and 0 <= y0 < y1 <= 1")
+    return Rect(x0, y0, x1, y1)
+
+
+def run_adb(args: list[str], serial: str | None = None, timeout: float = 10.0) -> bytes:
+    cmd = ["adb"]
+    if serial:
+        cmd.extend(["-s", serial])
+    cmd.extend(args)
+    proc = subprocess.run(cmd, capture_output=True, timeout=timeout, check=True)
+    return proc.stdout
+
+
+def capture_frame(serial: str | None = None) -> np.ndarray:
+    raw_png = run_adb(["exec-out", "screencap", "-p"], serial=serial, timeout=8.0)
+    arr = np.frombuffer(raw_png, dtype=np.uint8)
+    frame = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+    if frame is None:
+        raise RuntimeError("Failed to decode PNG from adb screencap")
+    return frame
+
+
+def crop_roi(frame: np.ndarray, roi: Rect | None) -> tuple[np.ndarray, int, int]:
+    """Return (cropped_frame, offset_x, offset_y)."""
+    if roi is None:
+        return frame, 0, 0
+    h, w = frame.shape[:2]
+    x0, y0, x1, y1 = roi.to_pixels(w, h)
+    return frame[y0:y1, x0:x1], x0, y0
+
+
+def find_template_in_roi(
+    frame: np.ndarray,
+    template: np.ndarray,
+    roi: Rect | None,
+    threshold: float = 0.86,
+) -> tuple[int, int, float] | None:
+    """Match inside ROI and return full-frame center (x, y) plus score."""
+    sub, ox, oy = crop_roi(frame, roi)
+    sh, sw = sub.shape[:2]
+    th, tw = template.shape[:2]
+    if th > sh or tw > sw:
+        return None
+
+    res = cv2.matchTemplate(sub, template, cv2.TM_CCOEFF_NORMED)
+    _, max_val, _, max_loc = cv2.minMaxLoc(res)
+    if max_val < threshold:
+        return None
+
+    cx = ox + max_loc[0] + tw // 2
+    cy = oy + max_loc[1] + th // 2
+    return cx, cy, float(max_val)
+
+
+def frame_diff_ratio(before: np.ndarray, after: np.ndarray, roi: Rect | None) -> float:
+    """Fraction of pixels inside the verification ROI that changed meaningfully."""
+    sub_before, _, _ = crop_roi(before, roi)
+    sub_after, _, _ = crop_roi(after, roi)
+    if sub_before.shape != sub_after.shape:
+        return 1.0
+
+    gray_b = cv2.cvtColor(sub_before, cv2.COLOR_BGR2GRAY)
+    gray_a = cv2.cvtColor(sub_after, cv2.COLOR_BGR2GRAY)
+
+    # Ignore tiny compression/anti-aliasing noise
+    diff = cv2.absdiff(gray_b, gray_a)
+    _, mask = cv2.threshold(diff, 18, 255, cv2.THRESH_BINARY)
+    return float(np.count_nonzero(mask)) / float(mask.size)
+
+
+def verify_screen_changed(
+    before: np.ndarray,
+    serial: str | None,
+    verify_roi: Rect | None,
+    min_change: float,
+    wait_s: float,
+    retries: int,
+) -> tuple[bool, float]:
+    """Poll after a tap until the UI changes enough or retries are exhausted."""
+    best_ratio = 0.0
+    for _ in range(retries):
+        time.sleep(wait_s)
+        after = capture_frame(serial=serial)
+        ratio = frame_diff_ratio(before, after, verify_roi)
+        best_ratio = max(best_ratio, ratio)
+        if ratio >= min_change:
+            return True, ratio
+    return False, best_ratio
+
+
+def tap_jittered(
+    x: int,
+    y: int,
+    radius_px: int = 6,
+    serial: str | None = None,
+    dry_run: bool = False,
+) -> tuple[int, int]:
+    jx = x + random.randint(-radius_px, radius_px)
+    jy = y + random.randint(-radius_px, radius_px)
+    if dry_run:
+        print(f"[dry-run] tap ({jx}, {jy}) from target ({x}, {y})")
+        return jx, jy
+    run_adb(["shell", "input", "tap", str(jx), str(jy)], serial=serial, timeout=5.0)
+    return jx, jy
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="ADB + OpenCV loop with ROI and state verification")
+    parser.add_argument("--serial", default=None)
+    parser.add_argument("--template", required=True, type=Path)
+    parser.add_argument("--match-roi", default=None, help="Normalized x0,y0,x1,y1 for template search")
+    parser.add_argument("--verify-roi", default=None, help="Normalized x0,y0,x1,y1 for post-tap diff")
+    parser.add_argument("--threshold", type=float, default=0.86)
+    parser.add_argument("--min-change", type=float, default=0.04, help="Min changed pixel fraction")
+    parser.add_argument("--verify-wait", type=float, default=0.45)
+    parser.add_argument("--verify-retries", type=int, default=3)
+    parser.add_argument("--cooldown", type=float, default=2.0)
+    parser.add_argument("--poll-interval", type=float, default=1.0)
+    parser.add_argument("--max-taps", type=int, default=20)
+    parser.add_argument("--stall-timeout", type=float, default=30.0)
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+
+    template = cv2.imread(str(args.template), cv2.IMREAD_COLOR)
+    if template is None:
+        raise FileNotFoundError(f"Could not read template image: {args.template}")
+
+    match_roi = parse_roi(args.match_roi)
+    verify_roi = parse_roi(args.verify_roi)
+
+    verified_taps = 0
+    unverified_attempts = 0
+    last_tap_time = 0.0
+    last_match_time = time.monotonic()
+
+    try:
+        while verified_taps < args.max_taps:
+            now = time.monotonic()
+            if now - last_match_time > args.stall_timeout:
+                print("Stopping: stall timeout reached.")
+                break
+
+            try:
+                frame = capture_frame(serial=args.serial)
+            except (subprocess.SubprocessError, RuntimeError) as exc:
+                print(f"Capture error: {exc}")
+                time.sleep(args.poll_interval)
+                continue
+
+            match = find_template_in_roi(frame, template, match_roi, threshold=args.threshold)
+            if match is None:
+                time.sleep(args.poll_interval)
+                continue
+
+            cx, cy, score = match
+            last_match_time = now
+
+            if now - last_tap_time < args.cooldown:
+                time.sleep(args.poll_interval)
+                continue
+
+            tx, ty = tap_jittered(cx, cy, serial=args.serial, dry_run=args.dry_run)
+            last_tap_time = time.monotonic()
+
+            if args.dry_run:
+                verified_taps += 1
+                print(f"[dry-run {verified_taps}/{args.max_taps}] score={score:.3f} target=({tx}, {ty})")
+                time.sleep(args.poll_interval)
+                continue
+
+            changed, ratio = verify_screen_changed(
+                before=frame,
+                serial=args.serial,
+                verify_roi=verify_roi,
+                min_change=args.min_change,
+                wait_s=args.verify_wait,
+                retries=args.verify_retries,
+            )
+
+            if changed:
+                verified_taps += 1
+                unverified_attempts = 0
+                print(
+                    f"[verified {verified_taps}/{args.max_taps}] "
+                    f"score={score:.3f} diff={ratio:.3f} tap=({tx}, {ty})"
+                )
+            else:
+                unverified_attempts += 1
+                print(
+                    f"[unverified #{unverified_attempts}] "
+                    f"score={score:.3f} max_diff={ratio:.3f} (not counted)"
+                )
+                # Back off longer if taps aren't transitioning the UI (e.g., modal/disabled button)
+                time.sleep(min(6.0, args.cooldown * (1 + unverified_attempts * 0.5)))
+                continue
+
+            time.sleep(random.uniform(0.35, 0.85) + args.poll_interval)
+
+    except KeyboardInterrupt:
+        print("\nStopped by user.")
+
+    print(f"Done. Verified taps: {verified_taps}")
+
+
+if __name__ == "__main__":
+    main()
+
+Why this structure holds up better
+ * Normalized ROIs (--match-roi, --verify-roi): Searching only the bottom bar (e.g., 0.0,0.75,1.0,1.0) cuts false positives from floating effects and speeds up matching. Using a separate --verify-roi lets you watch a status/modal area instead of the whole screen (which can flicker from animated backgrounds).
+ * Noise-gated verification: cv2.absdiff + a 18-level threshold ignores minor encoder/anti-aliasing jitter, and verified_taps only increments after ratio >= min_change is observed within verify_wait * verify_retries.
+ * Exponential-ish backoff on no-ops: If a button is still visible and unverified (locked state, toast, or lag), it won't hammer input tap every 2 seconds.
