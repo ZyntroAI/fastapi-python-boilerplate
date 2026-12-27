@@ -1,0 +1,11 @@
+"exclude_directories": [
+  ".git",
+  ".venv",
+  "venv",
+  "__pycache__",
+  "node_modules",
+  "build",
+  "dist",
+  ".tox",
+  "tests"
+]
