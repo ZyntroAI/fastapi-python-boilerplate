@@ -1,0 +1,35 @@
+name: "Agent Rules Sync"
+
+on:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - ".claude/**"
+      - ".github/**"
+      - "scripts/check_agent_rules_sync.py"
+  push:
+    branches: ["main"]
+    paths:
+      - ".claude/**"
+      - ".github/**"
+      - "scripts/check_agent_rules_sync.py"
+
+permissions:
+  contents: read
+
+jobs:
+  check-rules-sync:
+    name: Verify Claude & Copilot rule parity
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run agent rules sync check
+        run: python scripts/check_agent_rules_sync.py
