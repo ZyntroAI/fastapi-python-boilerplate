@@ -1,0 +1,83 @@
+
+name: Cryptographic Security Audit
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+
+  pull_request:
+    branches:
+      - main
+      - develop
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crypto-audit-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  crypto-audit:
+    name: CWE-327 Cryptographic Audit
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 10
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate JSON configuration
+        run: |
+          python -m json.tool \
+            security/cryptography/algorithm-policy.json \
+            > /dev/null
+
+          python -m json.tool \
+            security/cryptography/algorithm-policy.schema.json \
+            > /dev/null
+
+          python -m json.tool \
+            security/cryptography/crypto-inventory.json \
+            > /dev/null
+
+          python -m json.tool \
+            security/policies/cwe-327-policy.json \
+            > /dev/null
+
+      - name: Run cryptographic audit tests
+        run: |
+          python -m unittest discover \
+            -s tests/security \
+            -p "test_*.py" \
+            -v
+
+      - name: Run CWE-327 audit
+        run: |
+          python scripts/audit_crypto.py \
+            --root . \
+            --policy security/policies/cwe-327-policy.json \
+            --output security/reports/cryptography-audit.json
+
+      - name: Upload cryptographic audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cryptography-audit-report
+          path: security/reports/cryptography-audit.json
+          if-no-files-found: warn
+          retention-days: 30
