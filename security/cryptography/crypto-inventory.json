@@ -1,0 +1,22 @@
+
+{
+  "inventory_version": "1.0.0",
+  "project": "ZyntroAI FastAPI Python Boilerplate",
+  "last_updated": "2026-12-27",
+  "status": "initial",
+  "algorithms": [],
+  "components": [],
+  "key_stores": [],
+  "review": {
+    "review_required": true,
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "findings": []
+  },
+  "notes": [
+    "Populate this inventory after reviewing the actual repository.",
+    "Do not assume an algorithm is used merely because it is listed in a dependency.",
+    "Record algorithm usage, key sizes, modes, and security controls.",
+    "Never store actual keys, passwords, or secret values in this file."
+  ]
+}
