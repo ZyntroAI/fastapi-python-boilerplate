@@ -1,11 +1,11 @@
 name: Auto Label
 
 on:
-  pull_request:
+  pull_request_target:
     types:
-      - opened
-      - reopened
-      - synchronize
+            - opened
+            - reopened
+            - synchronize
 
 permissions:
   contents: read
@@ -15,7 +15,7 @@ jobs:
   auto-label:
     runs-on: ubuntu-latest
     steps:
-      - name: Apply labels based on changed files
+            - name: Apply labels based on changed files
         uses: actions/labeler@v5
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
