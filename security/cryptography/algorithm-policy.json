@@ -1,0 +1,124 @@
+
+{
+  "$schema": "./algorithm-policy.schema.json",
+  "policy_version": "1.0.0",
+  "policy_id": "ZYNTRO-CRYPTO-001",
+  "title": "ZyntroAI Cryptographic Algorithm Policy",
+  "cwe": [
+    "CWE-327",
+    "CWE-328"
+  ],
+  "status": "active",
+  "last_reviewed": "2026-12-27",
+  "minimum_tls_version": "TLSv1.2",
+  "preferred_tls_version": "TLSv1.3",
+  "symmetric_encryption": {
+    "approved": [
+      "AES-128-GCM",
+      "AES-256-GCM",
+      "ChaCha20-Poly1305"
+    ],
+    "prohibited": [
+      "DES",
+      "3DES",
+      "RC2",
+      "RC4",
+      "Blowfish",
+      "ECB-mode"
+    ],
+    "requirements": [
+      "Use authenticated encryption whenever possible.",
+      "Never reuse a nonce with the same key.",
+      "Never hardcode encryption keys.",
+      "Use cryptographically secure random number generators."
+    ]
+  },
+  "hashing": {
+    "approved": [
+      "SHA-256",
+      "SHA-384",
+      "SHA-512",
+      "SHA3-256",
+      "SHA3-512"
+    ],
+    "prohibited": [
+      "MD4",
+      "MD5",
+      "SHA-1"
+    ],
+    "requirements": [
+      "Do not use general-purpose hashes for password storage.",
+      "Use SHA-256 or stronger for security-sensitive hashing.",
+      "Use HMAC for message authentication."
+    ]
+  },
+  "password_hashing": {
+    "preferred": [
+      "Argon2id"
+    ],
+    "approved_alternatives": [
+      "scrypt",
+      "bcrypt",
+      "PBKDF2-HMAC-SHA256"
+    ],
+    "requirements": [
+      "Use unique salts.",
+      "Use parameters appropriate for the deployment environment.",
+      "Benchmark password hashing parameters.",
+      "Never store plaintext passwords."
+    ]
+  },
+  "asymmetric_cryptography": {
+    "approved": [
+      "RSA-2048",
+      "RSA-3072",
+      "RSA-4096",
+      "ECDSA-P256",
+      "ECDSA-P384",
+      "Ed25519",
+      "X25519"
+    ],
+    "prohibited": [
+      "RSA-1024",
+      "DSA-1024",
+      "MD5-with-RSA",
+      "SHA1-with-RSA"
+    ],
+    "requirements": [
+      "Use RSA keys of at least 2048 bits.",
+      "Prefer modern elliptic curve algorithms where supported.",
+      "Use secure padding schemes such as RSA-PSS for signatures.",
+      "Use vetted cryptographic libraries."
+    ]
+  },
+  "transport_security": {
+    "minimum_protocol": "TLSv1.2",
+    "preferred_protocol": "TLSv1.3",
+    "prohibited_protocols": [
+      "SSLv2",
+      "SSLv3",
+      "TLSv1.0",
+      "TLSv1.1"
+    ],
+    "requirements": [
+      "Verify TLS certificates.",
+      "Do not disable certificate verification in production.",
+      "Use secure cipher suites.",
+      "Disable obsolete TLS protocols."
+    ]
+  },
+  "key_management": {
+    "require_encryption_at_rest": true,
+    "require_key_rotation": true,
+    "require_secret_manager": true,
+    "allow_hardcoded_secrets": false,
+    "require_access_control": true,
+    "require_audit_logging": true
+  },
+  "enforcement": {
+    "fail_on_prohibited_algorithm": true,
+    "fail_on_critical_finding": true,
+    "require_security_review": true,
+    "block_production_release": true
+  }
+}
