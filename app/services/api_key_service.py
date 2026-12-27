@@ -13,6 +13,11 @@ from app.core.exceptions import NotFoundError
 from app.models.api_key import ApiKey
 
 KEY_PREFIX = "zk_live_"
+_API_KEY_KDF_SALT = b"app_api_key_kdf_v1"
+_SCRYPT_N = 2**14
+_SCRYPT_R = 8
+_SCRYPT_P = 1
+_SCRYPT_DKLEN = 32
 
 
 @dataclass(frozen=True)
@@ -23,8 +28,16 @@ class IssuedKey:
     plaintext: str  # คืนให้ผู้ใช้ครั้งเดียว ไม่มีการเก็บ
 
 
-def _sha256(raw: str) -> str:
-    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+def _kdf(raw: str) -> str:
+    derived = hashlib.scrypt(
+        raw.encode("utf-8"),
+        salt=_API_KEY_KDF_SALT,
+        n=_SCRYPT_N,
+        r=_SCRYPT_R,
+        p=_SCRYPT_P,
+        dklen=_SCRYPT_DKLEN,
+    )
+    return derived.hex()
 
 
 class ApiKeyService:
@@ -33,7 +46,7 @@ class ApiKeyService:
 
     async def issue(self, *, tenant_id: str, name: str) -> IssuedKey:
         raw = KEY_PREFIX + secrets.token_urlsafe(32)
-        row = ApiKey(tenant_id=tenant_id, name=name, prefix=raw[:16], key_hash=_sha256(raw))
+        row = ApiKey(tenant_id=tenant_id, name=name, prefix=raw[:16], key_hash=_kdf(raw))
         self._session.add(row)
         await self._session.commit()
         await self._session.refresh(row)
@@ -58,6 +71,6 @@ class ApiKeyService:
 
     async def resolve(self, raw: str) -> ApiKey | None:
         stmt = select(ApiKey).where(
-            ApiKey.key_hash == _sha256(raw), ApiKey.revoked_at.is_(None)
+            ApiKey.key_hash == _kdf(raw), ApiKey.revoked_at.is_(None)
         )
         return await self._session.scalar(stmt)
