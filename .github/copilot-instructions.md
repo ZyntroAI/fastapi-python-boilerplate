@@ -1670,3 +1670,32 @@ Architecture Analyzer
 English: The next version will introduce static architecture analysis, dependency graph generation, and circular dependency detection without executing repository application code.
 
 เป้าหมายคือเปลี่ยนจาก Repository Scanner ให้เป็นระบบวิเคราะห์ Architecture ที่สามารถนำไปใช้กับ FastAPI, Next.js, React และ Python Projects ของ ZyntroAI ได้统一กันครับ
+
+# Copilot Instructions
+
+## Project Overview
+- **Stack:** <languages, frameworks, runtime versions, DB>
+- **Architecture:** <monolith / monorepo / service boundaries; e.g., `apps/web`, `packages/api`>
+
+## Commands & Verification
+- Install: `<cmd>`
+- Dev server: `<cmd>`
+- Lint / format: `<cmd>`
+- Typecheck: `<cmd>`
+- Tests: `<cmd>` (single test: `<cmd>`)
+- Always run lint, typecheck, and relevant tests before finishing a task.
+
+## Code Conventions
+- Prefer <pattern, e.g., explicit error types / Zod validation / server actions>.
+- Naming: <files, components, DB columns, API routes>.
+- Imports: <alias rules, barrel file policy>.
+
+## Boundaries & Do-Nots
+- **Never edit directly:** <generated code, lockfiles, vendored dirs, migrations>.
+- **Ask before changing:** <auth flows, public API contracts, DB schemas, CI secrets>.
+- **Security:** <no raw SQL interpolation, no secrets in logs, env var conventions>.
+
+## Testing Expectations
+- Add unit tests for new business logic and regression tests for bug fixes.
+- Mock external network calls; keep tests deterministic.
+
