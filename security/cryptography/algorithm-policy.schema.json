@@ -1,0 +1,172 @@
+
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zyntroai.com/schemas/algorithm-policy.schema.json",
+  "title": "Cryptographic Algorithm Policy",
+  "description": "Schema for validating ZyntroAI cryptographic policies.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "policy_version",
+    "policy_id",
+    "title",
+    "status",
+    "minimum_tls_version",
+    "preferred_tls_version",
+    "symmetric_encryption",
+    "hashing",
+    "password_hashing",
+    "asymmetric_cryptography",
+    "transport_security",
+    "key_management",
+    "enforcement"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "policy_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "policy_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "title": {
+      "type": "string"
+    },
+    "cwe": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "status": {
+      "enum": ["draft", "active", "deprecated"]
+    },
+    "last_reviewed": {
+      "type": "string",
+      "format": "date"
+    },
+    "minimum_tls_version": {
+      "enum": ["TLSv1.2", "TLSv1.3"]
+    },
+    "preferred_tls_version": {
+      "enum": ["TLSv1.2", "TLSv1.3"]
+    },
+    "symmetric_encryption": {
+      "$ref": "#/$defs/algorithmGroup"
+    },
+    "hashing": {
+      "$ref": "#/$defs/algorithmGroup"
+    },
+    "password_hashing": {
+      "type": "object",
+      "required": [
+        "preferred",
+        "approved_alternatives",
+        "requirements"
+      ],
+      "properties": {
+        "preferred": {
+          "type": "array",
+          "items": {"type": "string"}
+        },
+        "approved_alternatives": {
+          "type": "array",
+          "items": {"type": "string"}
+        },
+        "requirements": {
+          "type": "array",
+          "items": {"type": "string"}
+        }
+      },
+      "additionalProperties": false
+    },
+    "asymmetric_cryptography": {
+      "$ref": "#/$defs/algorithmGroup"
+    },
+    "transport_security": {
+      "type": "object",
+      "required": [
+        "minimum_protocol",
+        "preferred_protocol",
+        "prohibited_protocols",
+        "requirements"
+      ],
+      "properties": {
+        "minimum_protocol": {
+          "type": "string"
+        },
+        "preferred_protocol": {
+          "type": "string"
+        },
+        "prohibited_protocols": {
+          "type": "array",
+          "items": {"type": "string"}
+        },
+        "requirements": {
+          "type": "array",
+          "items": {"type": "string"}
+        }
+      },
+      "additionalProperties": false
+    },
+    "key_management": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "boolean"
+      }
+    },
+    "enforcement": {
+      "type": "object",
+      "required": [
+        "fail_on_prohibited_algorithm",
+        "fail_on_critical_finding",
+        "require_security_review",
+        "block_production_release"
+      ],
+      "properties": {
+        "fail_on_prohibited_algorithm": {
+          "type": "boolean"
+        },
+        "fail_on_critical_finding": {
+          "type": "boolean"
+        },
+        "require_security_review": {
+          "type": "boolean"
+        },
+        "block_production_release": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "$defs": {
+    "algorithmGroup": {
+      "type": "object",
+      "required": [
+        "approved",
+        "prohibited",
+        "requirements"
+      ],
+      "properties": {
+        "approved": {
+          "type": "array",
+          "items": {"type": "string"}
+        },
+        "prohibited": {
+          "type": "array",
+          "items": {"type": "string"}
+        },
+        "requirements": {
+          "type": "array",
+          "items": {"type": "string"}
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
