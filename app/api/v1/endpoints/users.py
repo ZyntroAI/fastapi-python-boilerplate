@@ -35,3 +35,37 @@ async def update_user(user_id: int, data: UserUpdate, principal: CurrentPrincipa
     if user is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
     return await user_service.update_user(session, user, data)
+
+# app/api/v1/endpoints/users.py
+
+from fastapi import APIRouter, Depends
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db.session import get_db
+from app.db.models.user import User
+
+router = APIRouter(
+    prefix="/users",
+    tags=["Users"],
+)
+
+
+@router.get("/")
+async def list_users(
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(
+        select(User).limit(100)
+    )
+
+    users = result.scalars().all()
+
+    return [
+        {
+            "id": user.id,
+            "email": user.email,
+        }
+        for user in users
+    ]
+
